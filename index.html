@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCMI · Seguimiento — Propuesta de diseño</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --olive:#5B4A22; --olive-d:#4B3D1B; --olive-l:#6E5C2E;
+  --gold:#B8963A; --gold-d:#9C7D2C; --gold-l:#F5EDD7;
+  --teal:#4FA595; --teal-l:#E2F1EC;
+  --bg:#F5F5F7; --card:#fff; --ink:#2A2924; --muted:#8B8A90; --line:#E7E6EA;
+  --red:#C0443B; --red-l:#FCEBE8; --amber:#C98A1B; --amber-l:#FDF3DF;
+  --violet:#4B3C9A; --violet-l:#ECEAF7; --blue:#3B6EA8; --blue-l:#E7EFF8;
+  --r:16px; --sh:0 1px 2px rgba(40,30,10,.04),0 4px 18px rgba(40,30,10,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-weight:400;letter-spacing:-.01em}
+
+/* ---------- proposal ribbon ---------- */
+.ribbon{background:var(--olive-d);color:#E9DFC2;font-size:12px;text-align:center;padding:6px 12px;letter-spacing:.02em}
+.ribbon b{color:#fff;font-weight:600}
+
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:30;background:#fff;border-bottom:3px solid var(--gold);display:flex;align-items:center;gap:16px;padding:10px 24px;height:76px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{width:46px;height:46px}
+.logo .t1{font-family:'Instrument Serif',serif;font-size:30px;line-height:.9;color:var(--olive)}
+.logo .t2{font-size:10px;letter-spacing:.14em;color:var(--olive-l);font-weight:600;text-transform:uppercase}
+.role{margin-left:auto;display:flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px}
+.role button{padding:8px 16px;border-radius:999px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
+.role button.on{background:var(--olive);color:#fff}
+.user{display:flex;align-items:center;gap:12px;text-align:right}
+.user .n{font-weight:700;font-size:14px;color:var(--olive)}
+.user .s{font-size:12px;color:var(--muted)}
+.av{width:42px;height:42px;border-radius:50%;background:var(--gold-l);border:2px solid #E6D9B3;display:grid;place-items:center;font-weight:700;color:var(--gold-d);font-size:14px;flex:none}
+.bell{position:relative;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--olive)}
+.bell i{position:absolute;top:7px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--red);border:2px solid #fff}
+
+/* ---------- layout ---------- */
+.app{display:flex;min-height:calc(100vh - 106px)}
+aside{width:264px;flex:none;background:var(--olive);color:#EDE4CB;padding:14px 0 24px;position:sticky;top:76px;height:calc(100vh - 76px);overflow:auto}
+aside .grp{font-size:11px;letter-spacing:.18em;color:#BBA978;padding:18px 28px 8px;text-transform:uppercase}
+aside a{display:flex;align-items:center;gap:14px;padding:12px 28px;font-size:15px;cursor:pointer;border-left:4px solid transparent;color:#EDE4CB;text-decoration:none}
+aside a:hover{background:rgba(255,255,255,.05)}
+aside a.on{background:var(--olive-l);border-left-color:var(--gold);color:#fff;font-weight:600}
+aside a .cnt{margin-left:auto;background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px}
+aside hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:10px 28px}
+svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+main{flex:1;min-width:0;padding:32px 40px 60px}
+.h1{font-family:'Instrument Serif',serif;font-size:40px;line-height:1.05;color:var(--ink)}
+.sub{color:var(--muted);margin:6px 0 26px}
+.row{display:flex;gap:20px;flex-wrap:wrap}
+.grid{display:grid;gap:20px;align-items:start}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:22px}
+.card h3{font-size:16px;font-weight:700;display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.card h3 .more{margin-left:auto;font-size:13px;color:var(--gold-d);font-weight:600}
+.lbl{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:28px 0 12px}
+
+/* hero */
+.hero{background:var(--olive);border-radius:20px;color:#fff;padding:28px 32px;position:relative;overflow:hidden;display:flex;align-items:center;gap:24px;flex-wrap:wrap;border-bottom:3px solid var(--gold)}
+.hero:after{content:"";position:absolute;right:-80px;top:-60px;width:320px;height:320px;border-radius:50%;background:rgba(79,165,149,.12)}
+.hero .hi{color:#D7C9A2;font-size:14px}
+.hero .nm{font-family:'Instrument Serif',serif;font-size:42px;line-height:1.05}
+.hero .meta{color:#D7C9A2;font-size:14px;margin-top:4px}
+.hero .right{margin-left:auto;display:flex;gap:12px;position:relative;z-index:1;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:12px;font-weight:600;font-size:14px;white-space:nowrap;transition:.15s}
+.btn.gold{background:var(--gold);color:#fff}.btn.gold:hover{background:var(--gold-d)}
+.btn.dark{background:var(--olive);color:#fff}.btn.dark:hover{background:var(--olive-d)}
+.btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}.btn.ghost:hover{border-color:var(--gold)}
+.btn.soft{background:var(--gold-l);color:var(--gold-d)}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:10px}
+.btn.full{width:100%}
+
+/* stats */
+.stat{display:flex;flex-direction:column;gap:4px}
+.stat .k{font-size:13px;color:var(--muted)}
+.stat .v{font-family:'Instrument Serif',serif;font-size:38px;line-height:1}
+.stat .v small{font-family:'Plus Jakarta Sans';font-size:14px;color:var(--muted);margin-left:4px}
+.stat .d{font-size:13px;font-weight:600}
+.up{color:var(--red)}.down{color:var(--teal)}
+.iconbox{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;flex:none}
+.ib-gold{background:var(--gold-l);color:var(--gold-d)}.ib-teal{background:var(--teal-l);color:var(--teal)}
+.ib-red{background:var(--red-l);color:var(--red)}.ib-violet{background:var(--violet-l);color:var(--violet)}
+.ib-blue{background:var(--blue-l);color:var(--blue)}.ib-amber{background:var(--amber-l);color:var(--amber)}
+
+/* lists */
+.li{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.li:first-of-type{border-top:0}
+.li .t{font-weight:600}
+.li .m{font-size:13px;color:var(--muted)}
+.li .r{margin-left:auto;text-align:right;flex:none}
+.date{width:54px;flex:none;text-align:center;border-radius:12px;background:var(--gold-l);padding:6px 0;color:var(--olive)}
+.date b{display:block;font-family:'Instrument Serif',serif;font-size:26px;line-height:1}
+.date span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--bg);color:var(--muted);white-space:nowrap}
+.chip.red{background:var(--red-l);color:var(--red)}.chip.amber{background:var(--amber-l);color:var(--amber)}
+.chip.teal{background:var(--teal-l);color:var(--teal)}.chip.gold{background:var(--gold-l);color:var(--gold-d)}
+.chip.violet{background:var(--violet-l);color:var(--violet)}.chip.blue{background:var(--blue-l);color:var(--blue)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+/* meds */
+.med{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;transition:.15s}
+.med.done{background:#FAFBF9;opacity:.7}
+.med.done .t{text-decoration:line-through}
+.check{width:30px;height:30px;border-radius:50%;border:2px solid #D8D3C4;display:grid;place-items:center;flex:none;color:#fff}
+.med.done .check{background:var(--teal);border-color:var(--teal)}
+.switch{width:44px;height:26px;border-radius:999px;background:#D9D7DD;position:relative;flex:none;transition:.2s}
+.switch:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.switch.on{background:var(--teal)}.switch.on:after{left:21px}
+
+/* forms */
+.f{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.f label{font-size:13px;font-weight:600;color:#55534C}
+.in{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#FAFAFB;outline:none}
+.in:focus{border-color:var(--gold);background:#fff}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+.seg button{padding:12px;border-radius:12px;border:1px solid var(--line);background:#FAFAFB;font-weight:600;font-size:14px;color:#6c6a64}
+.seg button.on{background:var(--gold-l);border-color:var(--gold);color:var(--gold-d)}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;color:#6c6a64;display:flex;align-items:center;gap:8px}
+.pill.on{background:var(--olive);border-color:var(--olive);color:#fff}
+
+/* combo results */
+.combo{border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;background:#fff}
+.combo.best{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-l)}
+.steps{display:flex;gap:0;margin:14px 0;overflow-x:auto}
+.step{flex:1;min-width:130px;padding:10px 12px;border-left:3px solid var(--gold);background:#FBF8EF;margin-right:8px;border-radius:0 10px 10px 0}
+.step b{display:block;font-size:15px}
+.step span{font-size:12px;color:var(--muted)}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 12px;font-weight:600;border-bottom:1px solid var(--line)}
+.tbl td{padding:14px 12px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:middle}
+.tbl tr.click{cursor:pointer}.tbl tr.click:hover td{background:#FBF9F3}
+.who{display:flex;align-items:center;gap:12px}
+.who .av{width:36px;height:36px;font-size:12px}
+
+/* alerts */
+.alert{display:flex;gap:14px;align-items:center;padding:14px;border-radius:14px;background:var(--red-l);margin-bottom:10px}
+.alert.amber{background:var(--amber-l)}
+.alert .t{font-weight:700}
+.alert .m{font-size:13px;color:#6b5f5a}
+
+/* timeline */
+.tl{position:relative;padding-left:26px}
+.tl:before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.tl .e{position:relative;padding-bottom:18px}
+.tl .e:before{content:"";position:absolute;left:-23px;top:5px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--c,var(--gold))}
+.tl .e .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.tl .e .h b{color:var(--ink);font-size:14px}
+.tl .e p{margin-top:4px;font-size:14px}
+
+/* tabs */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px;overflow-x:auto}
+.tabs button{padding:12px 16px;font-weight:600;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs button.on{color:var(--olive);border-bottom-color:var(--gold)}
+
+/* agenda */
+.week{display:grid;grid-template-columns:56px repeat(5,minmax(120px,1fr));min-width:720px;position:relative}
+.week .hd{padding:10px;text-align:center;font-size:13px;font-weight:600;border-bottom:1px solid var(--line)}
+.week .hd b{display:block;font-family:'Instrument Serif',serif;font-size:26px;font-weight:400}
+.week .hd.today b{color:var(--gold-d)}
+.week .hr{font-size:11px;color:var(--muted);text-align:right;padding-right:8px;height:52px;transform:translateY(-7px)}
+.week .col{position:relative;border-left:1px solid var(--line)}
+.week .slot{height:52px;border-bottom:1px dashed #EEEDF0}
+.ev{position:absolute;left:4px;right:4px;border-radius:8px;padding:6px 8px;font-size:12px;overflow:hidden;line-height:1.25;border-left:3px solid}
+.ev b{display:block;font-size:12px}
+.ev.c{background:var(--gold-l);border-color:var(--gold);color:#5e4a14}
+.ev.q{background:var(--red-l);border-color:var(--red);color:#7b2a24}
+.ev.a{background:var(--teal-l);border-color:var(--teal);color:#235e53}
+.ev.r{background:var(--violet-l);border-color:var(--violet);color:#352a75}
+
+/* chart */
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend span{display:flex;align-items:center;gap:6px}
+.sw{width:18px;height:3px;border-radius:2px;display:inline-block}
+
+/* toast & modal */
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;z-index:80;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.modal{position:fixed;inset:0;background:rgba(30,25,15,.45);display:none;align-items:center;justify-content:center;z-index:70;padding:16px}
+.modal.show{display:flex}
+.modal .box{background:#fff;border-radius:20px;padding:26px;width:100%;max-width:460px;max-height:90vh;overflow:auto}
+
+/* mobile nav */
+.bnav{display:none}
+.scrim{display:none}
+.burger{display:none}
+.hide-m{}
+@media (max-width:1180px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g21{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){
+  header{padding:10px 14px;gap:10px;height:64px}
+  .logo svg{width:36px;height:36px}.logo .t1{font-size:24px}.logo .t2{display:none}
+  .user .txt{display:none}.bell{display:none}
+  .role button{padding:7px 10px;font-size:12px}
+  aside{position:fixed;left:0;top:0;height:100vh;z-index:60;transform:translateX(-100%);transition:.25s}
+  aside.open{transform:none}
+  .scrim.show{display:block;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:55}
+  main{padding:22px 16px 110px}
+  .h1{font-size:32px}
+  .hero{padding:22px}.hero .nm{font-size:32px}.hero .right{margin-left:0;width:100%}.hero .right .btn{flex:1}
+  .g2,.g3{grid-template-columns:minmax(0,1fr)}
+  .bnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:40;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--muted);padding:6px 0;position:relative}
+  .bnav button.on{color:var(--olive)}
+  .bnav button.on svg{color:var(--gold-d)}
+  .bnav .cnt{position:absolute;top:2px;left:55%;background:var(--red);color:#fff;font-size:10px;border-radius:999px;padding:0 6px}
+  .hide-m{display:none}
+  .tbl .hm{display:none}
+  .card{padding:18px}
+}
+@media (max-width:520px){.g4{grid-template-columns:1fr 1fr}.stat .v{font-size:30px}.role{margin-left:auto}.user .av{width:36px;height:36px}}
+</style>
+</head>
+<body>
+<div class="ribbon"><b>Propuesta de diseño</b> · prototipo navegable con datos ficticios — sugerencia de un paciente para el equipo de OCMI</div>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 48 48"><path d="M17 4l13 13-13 13L4 17z" fill="#C9B88E"/><path d="M30 17l13 13-13 13-13-13z" fill="#4FA595"/><path d="M17 30l13-13 0 0-13-13z" fill="none"/><path d="M23.5 23.5l6.5-6.5 6.5 6.5-6.5 6.5z" fill="#5B4A22"/><path d="M10 30l7-7 7 7-7 7z" fill="#6E5C2E" opacity=".85"/></svg>
+    <div><div class="t1">OCMI</div><div class="t2">Seguimiento</div></div>
+  </div>
+  <div class="role">
+    <button id="rP" class="on" onclick="setRole('p')">Paciente</button>
+    <button id="rM" onclick="setRole('m')">Equipo médico</button>
+  </div>
+  <button class="bell" onclick="toast('3 notificaciones nuevas')"><svg class="ic"><use href="#i-bell"/></svg><i></i></button>
+  <div class="user"><div class="txt"><div class="n" id="uN"></div><div class="s" id="uS"></div></div><div class="av" id="uA"></div></div>
+</header>
+<div class="app">
+  <aside id="side"></aside>
+  <div class="scrim" id="scrim" onclick="drawer(false)"></div>
+  <main id="main"></main>
+</div>
+<nav class="bnav" id="bnav"></nav>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="mbox"></div></div>
+
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute">
+<defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-scale" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 9a5 5 0 0 1 8 0"/><path d="M12 9l1.5-2"/></symbol>
+<symbol id="i-pill" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="M9 8.5l6 7"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="i-calplus" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></symbol>
+<symbol id="i-steth" viewBox="0 0 24 24"><path d="M6 3v6a5 5 0 0 0 10 0V3"/><path d="M11 14v2a5 5 0 0 0 10 0v-2"/><circle cx="21" cy="12" r="2"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></symbol>
+<symbol id="i-rx" viewBox="0 0 24 24"><path d="M6 20V4h6a4 4 0 0 1 0 8H6M11 12l8 8M19 12l-8 8"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+</defs>
+</svg>
+
+<script>
+/* ============ DATA (ficticia) ============ */
+const ic=(n,s='')=>`<svg class="ic" ${s}><use href="#i-${n}"/></svg>`;
+const DOCS={
+  cir:{n:'Dr. Martín Ríos',e:'Cirugía bariátrica',c:'var(--red)',k:'red'},
+  nut:{n:'Lic. Paula Sosa',e:'Nutrición',c:'var(--teal)',k:'teal'},
+  psi:{n:'Lic. Andrés Vidal',e:'Psicología',c:'var(--violet)',k:'violet'},
+  cli:{n:'Dra. Carla Méndez',e:'Clínica médica',c:'var(--gold)',k:'gold'},
+  end:{n:'Dra. Sofía Lerner',e:'Endocrinología',c:'var(--blue)',k:'blue'},
+  act:{n:'Prof. Lucía Paz',e:'Actividad física',c:'var(--amber)',k:'amber'}
+};
+const P={name:'Laura Fernández',ini:'LF',dni:'30.512.448',age:41,h:1.66,cx:'Bypass gástrico',cxDate:'12 Mar. 2026',w0:124.5,
+  weights:[[0,124.5],[1,115.2],[2,108.9],[3,103.1],[4,98.4],[5,94.6],[6,91.2],[7,88.7],[8.5,86.9]]};
+const ideal=h=>+(25*h*h).toFixed(1);
+const expected=(w0,h,t)=>w0-0.75*(w0-ideal(h))*(1-Math.exp(-t/4.5));
+
+let meds=[
+  {id:1,n:'Omeprazol 20 mg',d:'En ayunas, 30 min antes del desayuno',t:'08:00',f:'Diario',done:true,on:true,k:'violet'},
+  {id:2,n:'Multivitamínico bariátrico',d:'1 comprimido masticable con el desayuno',t:'09:00',f:'Diario',done:true,on:true,k:'gold'},
+  {id:3,n:'Citrato de calcio 500 mg',d:'Separado 2 h del hierro',t:'13:00',f:'Diario',done:false,on:true,k:'teal'},
+  {id:4,n:'Hierro 100 mg',d:'Con jugo cítrico, lejos del calcio',t:'17:00',f:'Diario',done:false,on:true,k:'red'},
+  {id:5,n:'Citrato de calcio 500 mg',d:'Segunda dosis',t:'20:00',f:'Diario',done:false,on:true,k:'teal'},
+  {id:6,n:'Vitamina D3 100.000 UI',d:'Ampolla bebible',t:'10:00',f:'Mensual · próx. 6 Dic.',done:false,on:true,k:'amber',later:true},
+  {id:7,n:'Vitamina B12 inyectable',d:'Aplicación en enfermería OCMI',t:'—',f:'Trimestral · próx. 14 Dic.',done:false,on:true,k:'blue',later:true}
+];
+let turnos=[
+  {d:'01',m:'Dic',dia:'Martes',h:'09:30',doc:'nut',sede:'Casa Central',mod:'Presencial'},
+  {d:'10',m:'Dic',dia:'Jueves',h:'11:00',doc:'cir',sede:'Casa Central',mod:'Presencial',nota:'Control 9 meses post-cirugía'},
+  {d:'14',m:'Dic',dia:'Lunes',h:'07:30',doc:null,lab:true,sede:'Sinclair',mod:'Laboratorio',nota:'Ayuno de 8 h'}
+];
+const pasados=[
+  {f:'18 Nov. 2026',doc:'psi',n:'Buen manejo de la ansiedad en comidas. Continuar registro emocional.'},
+  {f:'03 Nov. 2026',doc:'nut',n:'Progresión a dieta general. Priorizar 60–80 g de proteína diaria.'},
+  {f:'20 Oct. 2026',doc:'cli',n:'Ferritina baja: se indica hierro oral 3 meses.'},
+  {f:'08 Oct. 2026',doc:'act',n:'Rutina de fuerza 3×/semana + caminata 40 min.'},
+  {f:'10 Sep. 2026',doc:'cir',n:'Control 6 meses. Evolución excelente, %PEP 60%. Sin complicaciones.'},
+  {f:'26 Ago. 2026',doc:'end',n:'Glucemia y HbA1c normalizadas. Se suspende metformina.'}
+];
+const estudios=[
+  {n:'Laboratorio completo',f:'02 Nov. 2026',s:'Disponible',k:'teal',sede:'Laboratorio OCMI'},
+  {n:'Densitometría ósea',f:'15 Oct. 2026',s:'Disponible',k:'teal',sede:'Centro de imágenes'},
+  {n:'Ecografía abdominal',f:'10 Sep. 2026',s:'Disponible',k:'teal',sede:'Casa Central'},
+  {n:'Laboratorio de control',f:'14 Dic. 2026',s:'Programado',k:'gold',sede:'Sinclair'}
+];
+const labs=[
+  {n:'Vitamina B12',v:412,u:'pg/ml',r:'200–900',st:'ok',hist:[520,480,430,412]},
+  {n:'Ferritina',v:18,u:'ng/ml',r:'30–300',st:'bajo',hist:[62,45,28,18]},
+  {n:'Vitamina D',v:34,u:'ng/ml',r:'30–100',st:'ok',hist:[19,24,30,34]},
+  {n:'Hemoglobina',v:12.4,u:'g/dl',r:'12–16',st:'ok',hist:[13.6,13.1,12.6,12.4]},
+  {n:'HbA1c',v:5.4,u:'%',r:'<5.7',st:'ok',hist:[6.8,6.0,5.6,5.4]},
+  {n:'Albúmina',v:4.1,u:'g/dl',r:'3.5–5',st:'ok',hist:[4.3,3.9,4.0,4.1]}
+];
+
+/* pacientes para el equipo médico */
+const mkW=(w0,h,n,drift)=>{const a=[];for(let i=0;i<=n;i++){let e=expected(w0,h,i);a.push([i,+(e+drift(i)).toFixed(1)])}return a};
+const PACS=[
+  {id:'rg',n:'Ricardo Gómez',ini:'RG',age:52,h:1.78,cx:'Manga gástrica',m:14,w0:138,w:mkW(138,1.78,14,i=>i<10?-1:(i-10)*2.4),st:'red',why:'+6,8 kg en 10 semanas, fuera de curva',last:'Hace 6 semanas'},
+  {id:'vo',n:'Valeria Ortiz',ini:'VO',age:36,h:1.62,cx:'Bypass gástrico',m:7,w0:109,w:mkW(109,1.62,7,i=>i<4?0:(i-4)*2.1),st:'red',why:'Por encima del rango esperado desde el mes 5',last:'Hace 3 semanas'},
+  {id:'ja',n:'Jorge Acosta',ini:'JA',age:47,h:1.74,cx:'Manga gástrica',m:9,w0:131,w:mkW(131,1.74,9,i=>i<6?-.5:(i-6)*1.3),st:'amber',why:'Meseta de 3 meses, sin descenso',last:'Hace 5 semanas'},
+  {id:'lf',n:'Laura Fernández',ini:'LF',age:41,h:1.66,cx:'Bypass gástrico',m:8,w0:124.5,w:P.weights.map(x=>[...x]),st:'ok',why:'Por debajo de la curva esperada',last:'Hace 10 días'},
+  {id:'mb',n:'Marcela Benítez',ini:'MB',age:58,h:1.58,cx:'Manga gástrica',m:22,w0:102,w:mkW(102,1.58,22,i=>-1.5),st:'ok',why:'Estable en mantenimiento',last:'Hace 1 mes'},
+  {id:'dp',n:'Diego Pereyra',ini:'DP',age:33,h:1.81,cx:'Tratamiento farmacológico',m:5,w0:118,w:mkW(118,1.81,5,i=>i*.6),st:'amber',why:'Descenso más lento de lo esperado',last:'Hace 2 semanas'},
+  {id:'cs',n:'Camila Suárez',ini:'CS',age:29,h:1.65,cx:'Bypass gástrico',m:3,w0:112,w:mkW(112,1.65,3,i=>-.8),st:'ok',why:'Dentro de la curva',last:'Hace 4 días'},
+  {id:'hn',n:'Héctor Navarro',ini:'HN',age:61,h:1.70,cx:'Bypass gástrico',m:30,w0:126,w:mkW(126,1.70,30,i=>i>24?(i-24)*.9:0),st:'amber',why:'Reganancia leve (+5 kg en 6 meses)',last:'Hace 2 meses'}
+];
+let rxQueue=[
+  {p:'Laura Fernández',d:'Omeprazol 20 mg · 30 comp.',v:'Se agota en 3 días',k:'red'},
+  {p:'Ricardo Gómez',d:'Vitamina B12 1000 µg · 3 amp.',v:'Última dosis aplicada',k:'amber'},
+  {p:'Camila Suárez',d:'Citrato de calcio 500 mg · 60 comp.',v:'Vence en 6 días',k:'amber'},
+  {p:'Héctor Navarro',d:'Multivitamínico bariátrico · 60 comp.',v:'Pedido del paciente',k:'violet'},
+  {p:'Valeria Ortiz',d:'Ursodiol 300 mg · 60 comp.',v:'Vence en 9 días',k:'gold'}
+];
+
+/* ============ STATE ============ */
+let role='p', view='inicio', sel=null, nuevoMode='combo', comboSpecs=['cir','nut','psi'], comboRes=null, pTab='resumen';
+
+const NAV={
+ p:[
+  {g:null,items:[['inicio','Inicio','home'],['peso','Mi peso','scale'],['medicacion','Medicación y vitaminas','pill']]},
+  {g:'Turnos',items:[['turnos','Próximos turnos','cal'],['nuevo','Nuevo turno','calplus'],['historial','Médicos e historial','steth']]},
+  {g:'Documentos',items:[['estudios','Resultados de estudios','doc']]},
+  {g:'Mi cuenta',items:[['datos','Mis datos','user']]}
+ ],
+ m:[
+  {g:null,items:[['panel','Panel','grid'],['alertas','Alertas de peso','alert',2],['pacientes','Pacientes','users'],['recetas','Recetas pendientes','rx',5],['agenda','Agenda','cal']]}
+ ]
+};
+const BNAV={p:[['inicio','Inicio','home'],['peso','Peso','scale'],['medicacion','Tomas','pill'],['turnos','Turnos','cal']],
+            m:[['panel','Panel','grid'],['alertas','Alertas','alert',2],['pacientes','Pacientes','users'],['agenda','Agenda','cal']]};
+
+function setRole(r){role=r;view=r==='p'?'inicio':'panel';sel=null;
+  rP.classList.toggle('on',r==='p');rM.classList.toggle('on',r==='m');
+  uN.textContent=r==='p'?P.name.toUpperCase():'DR. MARTÍN RÍOS';
+  uS.textContent=r==='p'?'DNI '+P.dni:'Cirugía bariátrica';
+  uA.textContent=r==='p'?P.ini:'MR';render();}
+function go(v,s){view=v;sel=s||null;drawer(false);if(v==='pacientes'&&!s)pTab='resumen';render();window.scrollTo({top:0,behavior:'smooth'});}
+function drawer(o){side.classList.toggle('open',o);scrim.classList.toggle('show',o);}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2400);}
+function modal(h){mbox.innerHTML=h;modalEl().classList.add('show');}
+const modalEl=()=>document.getElementById('modal');
+function closeModal(){modalEl().classList.remove('show');}
+
+function renderNav(){
+  side.innerHTML=NAV[role].map(g=>(g.g?`<div class="grp">${g.g}</div>`:'')+g.items.map(([k,l,i,c])=>`<a class="${view===k?'on':''}" onclick="go('${k}')">${ic(i)}${l}${c?`<span class="cnt">${c}</span>`:''}</a>`).join('')+'<hr>').join('')
+   +`<div style="padding:8px 28px;font-size:12px;color:#BBA978">Casa Central · Sinclair<br>Lun a Vie 8 a 20 h</div>`;
+  bnav.innerHTML=BNAV[role].map(([k,l,i,c])=>`<button class="${view===k?'on':''}" onclick="go('${k}')">${ic(i)}${l}${c?`<span class="cnt">${c}</span>`:''}</button>`).join('')+`<button onclick="drawer(true)">${ic('menu')}Más</button>`;
+}
+function render(){renderNav();main.innerHTML=(VIEWS[view]||(()=>''))();after[view]&&after[view]();}
+const after={};
+
+/* ============ CHART ============ */
+function weightChart(o){
+  const W=720,H=o.h||260,pl=44,pr=16,pt=16,pb=30;
+  const n=o.months, w0=o.w0, h=o.height;
+  const exp=[];for(let t=0;t<=n;t+=.25)exp.push([t,expected(w0,h,t)]);
+  const all=[...(o.goal?[o.goal]:[]),...o.data.map(d=>d[1]),...exp.map(e=>e[1]*1.05),...exp.map(e=>e[1]*.95)];
+  let mn=Math.floor(Math.min(...all)/5)*5-2, mx=Math.ceil(Math.max(...all)/5)*5;
+  const x=t=>pl+(t/n)*(W-pl-pr), y=v=>pt+(1-(v-mn)/(mx-mn))*(H-pt-pb);
+  let g='';
+  for(let v=Math.ceil(mn/10)*10;v<=mx;v+=10)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#EEEDF0"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#9a99a0">${v}</text>`;
+  const step=n>16?6:n>8?2:1;
+  for(let t=0;t<=n;t+=step)g+=`<text x="${x(t)}" y="${H-8}" text-anchor="middle" font-size="11" fill="#9a99a0">${t===0?'Cx':'M'+t}</text>`;
+  const up=exp.map(e=>`${x(e[0])},${y(e[1]*1.04)}`), lo=exp.map(e=>`${x(e[0])},${y(e[1]*.95)}`).reverse();
+  g+=`<polygon points="${up.concat(lo).join(' ')}" fill="#4FA595" opacity=".12"/>`;
+  g+=`<polyline points="${exp.map(e=>`${x(e[0])},${y(e[1])}`).join(' ')}" fill="none" stroke="#4FA595" stroke-width="2" stroke-dasharray="5 5"/>`;
+  if(o.goal)g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(o.goal)}" y2="${y(o.goal)}" stroke="#B8963A" stroke-dasharray="2 4"/><text x="${W-pr}" y="${y(o.goal)-6}" text-anchor="end" font-size="11" fill="#9C7D2C">Objetivo ${o.goal} kg</text>`;
+  const pts=o.data.map(d=>[x(d[0]),y(d[1]),d[1]>expected(w0,h,d[0])*1.04]);
+  g+=`<polyline points="${pts.map(p=>p[0]+','+p[1]).join(' ')}" fill="none" stroke="#5B4A22" stroke-width="2.5" stroke-linejoin="round"/>`;
+  pts.forEach((p,i)=>{g+=`<circle cx="${p[0]}" cy="${p[1]}" r="${i===pts.length-1?6:4}" fill="${p[2]?'#C0443B':'#fff'}" stroke="${p[2]?'#C0443B':'#5B4A22'}" stroke-width="2"><title>${o.data[i][1]} kg</title></circle>`});
+  const L=o.data[o.data.length-1];
+  g+=`<text x="${x(L[0])}" y="${y(L[1])-12}" text-anchor="middle" font-size="12" font-weight="700" fill="#2A2924">${L[1]} kg</text>`;
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg>
+  <div class="legend"><span><i class="sw" style="background:#5B4A22"></i>Peso registrado</span><span><i class="sw" style="background:#4FA595"></i>Curva esperada</span><span><i class="sw" style="background:#4FA595;opacity:.25;height:10px"></i>Rango aceptable</span><span><i class="dot" style="background:#C0443B"></i>Fuera de curva</span></div></div>`;
+}
+function spark(arr,color){const W=120,H=34,mn=Math.min(...arr),mx=Math.max(...arr),r=mx-mn||1;
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline fill="none" stroke="${color}" stroke-width="2" points="${arr.map((v,i)=>`${i*(W-4)/(arr.length-1)+2},${H-3-(v-mn)/r*(H-6)}`).join(' ')}"/></svg>`;}
+
+/* ============ PACIENTE VIEWS ============ */
+const lastW=()=>P.weights[P.weights.length-1];
+const VIEWS={};
+VIEWS.inicio=()=>{
+  const L=lastW(), lost=(P.w0-L[1]).toFixed(1), pep=Math.round((P.w0-L[1])/(P.w0-ideal(P.h))*100), imc=(L[1]/P.h/P.h).toFixed(1);
+  const next=meds.filter(m=>!m.later&&!m.done)[0];
+  const dueToday=meds.filter(m=>!m.later), done=dueToday.filter(m=>m.done).length;
+  return `
+  <div class="hero"><div style="position:relative;z-index:1"><div class="hi">Buenas tardes,</div><div class="nm">${P.name}</div><div class="meta">${P.cx} · ${P.cxDate} · Mes 8 de seguimiento</div></div>
+   <div class="right"><button class="btn gold" onclick="openPeso()">${ic('scale')}Registrar peso</button><button class="btn" style="background:rgba(255,255,255,.12);color:#fff" onclick="go('nuevo')">${ic('calplus')}Sacar turno</button></div></div>
+
+  <div class="lbl">Tu evolución</div>
+  <div class="grid g4">
+    <div class="card stat"><span class="k">Peso actual</span><span class="v">${L[1]}<small>kg</small></span><span class="d down">▼ 1,8 kg este mes</span></div>
+    <div class="card stat"><span class="k">Peso perdido</span><span class="v">${lost}<small>kg</small></span><span class="d" style="color:var(--muted)">desde ${P.w0} kg</span></div>
+    <div class="card stat"><span class="k">Exceso de peso perdido</span><span class="v">${pep}<small>%</small></span><span class="d down">Mejor que lo esperado</span></div>
+    <div class="card stat"><span class="k">IMC</span><span class="v">${imc}</span><span class="d" style="color:var(--muted)">inicial ${(P.w0/P.h/P.h).toFixed(1)}</span></div>
+  </div>
+
+  <div class="grid g21" style="margin-top:20px">
+    <div class="card"><h3>Curva de descenso <span class="chip teal" style="margin-left:6px">Dentro del rango</span><a class="more" onclick="go('peso')">Ver detalle →</a></h3>${weightChart({data:P.weights,months:12,w0:P.w0,height:P.h,goal:72,h:240})}</div>
+    <div class="card"><h3>Tomas de hoy <span class="chip gold" style="margin-left:auto">${done}/${dueToday.length}</span></h3>
+      ${next?`<div class="alert amber" style="margin-bottom:14px"><div class="iconbox ib-amber" style="width:40px;height:40px">${ic('bell')}</div><div><div class="t">Próxima: ${next.t} h</div><div class="m">${next.n}</div></div></div>`:''}
+      ${dueToday.map(medRow).join('')}
+      <button class="btn ghost full" style="margin-top:6px" onclick="go('medicacion')">Ver todas las alarmas</button>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:20px">
+    <div class="card"><h3>Próximos turnos<a class="more" onclick="go('turnos')">Ver todos →</a></h3>${turnos.slice(0,3).map(turnoRow).join('')}</div>
+    <div class="card"><h3>Indicaciones vigentes del equipo<a class="more" onclick="go('historial')">Historial →</a></h3>
+      <div class="tl">${pasados.slice(0,3).map(tlRow).join('')}</div></div>
+  </div>`;
+};
+const medRow=m=>`<div class="med ${m.done?'done':''}" onclick="toggleMed(${m.id})"><div class="check">${m.done?ic('check','style="width:16px;height:16px;stroke-width:3"'):''}</div><div style="min-width:0"><div class="t" style="font-weight:600">${m.n}</div><div class="m" style="font-size:12px;color:var(--muted)">${m.d}</div></div><div style="margin-left:auto;font-weight:700;color:var(--olive)">${m.t}</div></div>`;
+function toggleMed(id){const m=meds.find(x=>x.id===id);m.done=!m.done;toast(m.done?`✓ ${m.n} registrado como tomado`:'Toma desmarcada');render();}
+const turnoRow=t=>{const d=t.doc?DOCS[t.doc]:{n:'Laboratorio',e:'Extracción de sangre',k:'blue'};
+  return `<div class="li"><div class="date"><b>${t.d}</b><span>${t.m}</span></div><div style="min-width:0"><div class="t">${d.n}</div><div class="m">${d.e} · ${t.dia} ${t.h} h</div><div class="m" style="display:flex;gap:6px;align-items:center;margin-top:2px">${ic('pin','style="width:14px;height:14px"')}${t.sede}${t.nota?' · '+t.nota:''}</div></div><div class="r"><span class="chip ${d.k}">${t.mod}</span></div></div>`;};
+const tlRow=p=>{const d=DOCS[p.doc];return `<div class="e" style="--c:${d.c}"><div class="h"><b>${d.n}</b><span class="chip ${d.k}">${d.e}</span><span>${p.f}</span></div><p>${p.n}</p></div>`;};
+
+function openPeso(){modal(`<div class="h1" style="font-size:30px">Registrar peso</div><p class="sub" style="margin-bottom:18px">Pesate en ayunas, siempre en la misma balanza.</p>
+ <div class="f"><label>Peso (kg)</label><input class="in" id="nw" type="number" step="0.1" value="86.2" style="font-size:28px;font-weight:700;text-align:center"></div>
+ <div class="f"><label>Fecha</label><input class="in" type="date" value="2026-11-28"></div>
+ <div class="f"><label>Nota (opcional)</label><input class="in" placeholder="Ej.: semana con mucha ansiedad"></div>
+ <div class="row" style="gap:10px"><button class="btn ghost" style="flex:1" onclick="closeModal()">Cancelar</button><button class="btn dark" style="flex:1" onclick="savePeso()">Guardar</button></div>`);}
+function savePeso(){const v=parseFloat(document.getElementById('nw').value);if(!v)return;P.weights.push([8.9,v]);closeModal();
+  const out=v>expected(P.w0,P.h,8.9)*1.04;toast(out?'Peso registrado · tu equipo médico fue notificado':'Peso registrado ✓ Seguís dentro de tu curva');render();}
+
+VIEWS.peso=()=>`<div class="h1">Mi peso</div><p class="sub">Tu evolución comparada con la curva esperada para tu cirugía</p>
+  <div class="card"><h3>Evolución desde la cirugía<button class="btn dark sm" style="margin-left:auto" onclick="openPeso()">${ic('plus')}Registrar</button></h3>${weightChart({data:P.weights,months:12,w0:P.w0,height:P.h,goal:72,h:300})}</div>
+  <div class="grid g2" style="margin-top:20px">
+   <div class="card"><h3>¿Cómo leer este gráfico?</h3><p style="color:#55534C;font-size:14px">La franja verde es el rango de descenso esperado para un ${P.cx.toLowerCase()} según tu peso inicial y altura. Mientras tus registros estén dentro o por debajo, vas bien. Si un registro queda por encima, tu equipo recibe un aviso automático y se comunica con vos.</p>
+    <div class="alert" style="background:var(--teal-l);margin-top:14px"><div class="iconbox ib-teal" style="width:40px;height:40px">${ic('trend')}</div><div><div class="t">Vas 2,9 kg por debajo de lo esperado</div><div class="m">¡Excelente adherencia al plan!</div></div></div></div>
+   <div class="card"><h3>Registros</h3>${P.weights.slice().reverse().slice(0,6).map((w,i,a)=>{const prev=a[i+1];const df=prev?(w[1]-prev[1]).toFixed(1):null;
+     return `<div class="li"><div class="iconbox ib-gold" style="width:38px;height:38px">${ic('scale')}</div><div><div class="t">${w[1]} kg</div><div class="m">${w[0]===0?'Día de la cirugía':'Mes '+w[0]}</div></div><div class="r">${df?`<span class="d ${df>0?'up':'down'}" style="font-weight:600;font-size:13px">${df>0?'▲ +':'▼ '}${df} kg</span>`:''}</div></div>`}).join('')}</div>
+  </div>`;
+
+VIEWS.medicacion=()=>`<div class="h1">Medicación y vitaminas</div><p class="sub">Tus alarmas y el registro de tomas. Las indica tu equipo médico.</p>
+  <div class="grid g21">
+   <div class="card"><h3>Hoy, sábado 28 de noviembre</h3>${meds.filter(m=>!m.later).map(medRow).join('')}
+    <div class="lbl" style="margin-top:20px">Próximas aplicaciones</div>${meds.filter(m=>m.later).map(m=>`<div class="med"><div class="iconbox ib-${m.k}" style="width:38px;height:38px">${ic('pill')}</div><div><div class="t" style="font-weight:600">${m.n}</div><div style="font-size:12px;color:var(--muted)">${m.d} · ${m.f}</div></div></div>`).join('')}</div>
+   <div>
+    <div class="card"><h3>Adherencia</h3><div class="stat"><span class="v">94<small>%</small></span><span class="k">últimos 30 días</span></div>
+     <div style="display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:14px">${Array.from({length:28},(_,i)=>`<div title="día ${i+1}" style="aspect-ratio:1;border-radius:4px;background:${[3,11,19].includes(i)?'#F2D9A8':'#9FD1C6'}"></div>`).join('')}</div>
+     <p style="font-size:12px;color:var(--muted);margin-top:8px">Verde: todas las tomas · Ámbar: alguna omitida</p></div>
+    <div class="card" style="margin-top:20px"><h3>Alarmas</h3>${meds.map(m=>`<div class="li"><div style="min-width:0"><div class="t" style="font-size:14px">${m.n}</div><div class="m">${m.f} · ${m.t}</div></div><div class="r"><div class="switch ${m.on?'on':''}" onclick="event.stopPropagation();meds.find(x=>x.id===${m.id}).on^=1;render()"></div></div></div>`).join('')}
+     <p style="font-size:12px;color:var(--muted);margin-top:10px">Avisos por notificación push y WhatsApp. Si una receta está por agotarse, se pide automáticamente al médico.</p></div>
+   </div>
+  </div>`;
+
+VIEWS.turnos=()=>`<div class="h1">Próximos turnos</div><p class="sub">Confirmá, reprogramá o cancelá tus reservas</p>
+ <div class="grid g21"><div class="card">${turnos.map(t=>turnoRow(t)+`<div style="display:flex;gap:8px;padding:0 0 14px 68px"><button class="btn soft sm" onclick="toast('Turno confirmado ✓')">Confirmar</button><button class="btn ghost sm" onclick="toast('Elegí un nuevo horario')">Reprogramar</button><button class="btn ghost sm" style="color:var(--red)" onclick="toast('Turno cancelado')">Cancelar</button></div>`).join('')}</div>
+ <div class="card" style="background:var(--olive);color:#fff"><h3 style="color:#fff">${ic('link')}Chequeo combinado</h3><p style="color:#D7C9A2;font-size:14px;margin-bottom:16px">¿Tenés que ver a varios especialistas? Buscamos horarios consecutivos el mismo día y en la misma sede para que vengas una sola vez.</p><button class="btn gold full" onclick="nuevoMode='combo';go('nuevo')">Buscar coincidencias</button></div></div>`;
+
+VIEWS.nuevo=()=>{
+  const specs=['cir','nut','psi','cli','end','act'];
+  return `<div class="h1">Nuevo turno</div><p class="sub">Reservá con un profesional o combiná varios en una misma visita</p>
+  <div class="grid g21">
+  <div class="card">
+    <div class="seg" style="margin-bottom:22px"><button class="${nuevoMode==='ind'?'on':''}" onclick="nuevoMode='ind';comboRes=null;render()">${ic('user','style="width:16px;height:16px;vertical-align:-3px"')} Individual</button><button class="${nuevoMode==='combo'?'on':''}" onclick="nuevoMode='combo';comboRes=null;render()">${ic('link','style="width:16px;height:16px;vertical-align:-3px"')} Chequeo combinado</button></div>
+    ${nuevoMode==='ind'?`
+     <div class="f"><label>Especialidad</label><select class="in">${specs.map(s=>`<option>${DOCS[s].e}</option>`)}</select></div>
+     <div class="f"><label>Profesional</label><select class="in"><option>Cualquiera disponible</option>${specs.map(s=>`<option>${DOCS[s].n}</option>`)}</select></div>
+     <div class="f"><label>Modalidad</label><div class="seg"><button class="on">Presencial</button><button>Videollamada</button></div></div>
+     <div class="f"><label>Sede</label><select class="in"><option>Todas</option><option>Casa Central</option><option>Sinclair</option></select></div>
+     <button class="btn dark full" onclick="toast('Mostrando disponibilidad…')">${ic('search')}Ver turnos disponibles</button>`
+    :`
+     <div class="f"><label>¿A quiénes necesitás ver? <span style="color:var(--muted);font-weight:400">(elegí 2 o más)</span></label><div class="pills">${specs.map(s=>`<button class="pill ${comboSpecs.includes(s)?'on':''}" onclick="togSpec('${s}')"><i class="dot" style="background:${DOCS[s].c}"></i>${DOCS[s].e}</button>`).join('')}</div></div>
+     <div class="grid g2" style="gap:14px"><div class="f"><label>Desde</label><input class="in" type="date" value="2026-12-01"></div><div class="f"><label>Hasta</label><input class="in" type="date" value="2026-12-18"></div></div>
+     <div class="f"><label>Franja horaria preferida</label><div class="seg"><button class="on">Mañana</button><button>Mediodía</button><button>Tarde</button></div></div>
+     <div class="f"><label>Tolerancia entre turnos</label><select class="in"><option>Hasta 30 minutos</option><option>Hasta 1 hora</option><option>Hasta 2 horas</option></select></div>
+     <button class="btn dark full" onclick="searchCombo()">${ic('search')}Buscar coincidencias</button>`}
+  </div>
+  <div>${nuevoMode==='combo'?(comboRes?comboRes:`<div class="card" style="text-align:center;padding:40px 24px"><div class="iconbox ib-gold" style="margin:0 auto 14px;width:60px;height:60px">${ic('link','style="width:28px;height:28px"')}</div><div class="serif" style="font-size:26px">Una visita, varios especialistas</div><p style="color:var(--muted);font-size:14px;margin-top:6px">El sistema cruza las agendas del equipo y te propone días con turnos consecutivos en la misma sede.</p></div>`)
+   :`<div class="card"><h3>Tus médicos de cabecera</h3>${['cir','nut','psi','cli'].map(k=>`<div class="li"><div class="av" style="width:38px;height:38px;font-size:12px">${DOCS[k].n.split(' ').slice(-2).map(x=>x[0]).join('')}</div><div><div class="t">${DOCS[k].n}</div><div class="m">${DOCS[k].e}</div></div><div class="r"><button class="btn soft sm">Turno</button></div></div>`).join('')}</div>`}</div>
+  </div>`;
+};
+function togSpec(s){comboSpecs=comboSpecs.includes(s)?comboSpecs.filter(x=>x!==s):[...comboSpecs,s];comboRes=null;render();}
+function searchCombo(){
+  if(comboSpecs.length<2){toast('Elegí al menos 2 especialidades');return;}
+  const opts=[{d:'Martes 9 Dic.',s:'Casa Central',start:9*60,gap:[0,10,0,15,0],best:true},{d:'Jueves 11 Dic.',s:'Casa Central',start:8*60+30,gap:[0,25,20,10,30]},{d:'Lunes 15 Dic.',s:'Sinclair',start:10*60,gap:[0,40,15,25,10]}];
+  const fmt=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+  comboRes=`<div class="lbl" style="margin-top:0">${opts.length} coincidencias encontradas</div>`+opts.map((o,i)=>{let t=o.start;const st=comboSpecs.map((s,j)=>{t+=o.gap[j]||0;const r=`<div class="step" style="border-color:${DOCS[s].c}"><b>${fmt(t)}</b><span>${DOCS[s].e}<br>${DOCS[s].n}</span></div>`;t+=30;return r}).join('');
+   const tot=t-o.start;return `<div class="combo ${o.best?'best':''}"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="serif" style="font-size:24px">${o.d}</div>${o.best?'<span class="chip gold">★ Mejor opción</span>':''}<span class="chip" style="margin-left:auto">${ic('pin','style="width:12px;height:12px"')}${o.s}</span></div>
+   <div class="steps">${st}</div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13px;color:var(--muted)">${ic('clock','style="width:14px;height:14px;vertical-align:-2px"')} ${Math.floor(tot/60)} h ${tot%60} min en total · 1 sola visita</span><button class="btn ${o.best?'gold':'ghost'} sm" style="margin-left:auto" onclick="reservar('${o.d}')">Reservar los ${comboSpecs.length}</button></div></div>`}).join('');
+  render();
+}
+function reservar(d){toast(`✓ ${comboSpecs.length} turnos reservados para el ${d}`);}
+
+VIEWS.historial=()=>`<div class="h1">Médicos e historial</div><p class="sub">Profesionales que te atendieron y sus indicaciones</p>
+ <div class="grid g3">${Object.entries(DOCS).map(([k,d])=>`<div class="card"><div style="display:flex;gap:12px;align-items:center"><div class="iconbox ib-${d.k}">${ic('steth')}</div><div><div style="font-weight:700">${d.n}</div><div style="font-size:13px;color:var(--muted)">${d.e.toUpperCase()}</div></div></div>
+  <div style="font-size:13px;color:#55534C;margin:14px 0;display:flex;gap:8px;align-items:center">${ic('cal','style="width:16px;height:16px"')} Última visita: ${(pasados.find(p=>p.doc===k)||{f:'—'}).f}</div>
+  <button class="btn gold full sm" onclick="go('nuevo')">${ic('calplus')}Buscar turno</button></div>`).join('')}</div>
+ <div class="card" style="margin-top:20px"><h3>Historial de consultas</h3><div class="tl">${pasados.map(tlRow).join('')}</div></div>`;
+
+VIEWS.estudios=()=>`<div class="h1">Resultados de estudios</div><p class="sub">Tus análisis con su evolución en el tiempo</p>
+ <div class="grid g3">${labs.map(l=>`<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div style="font-size:13px;color:var(--muted)">${l.n}</div><div class="serif" style="font-size:34px;line-height:1.1">${l.v} <span style="font-family:'Plus Jakarta Sans';font-size:13px;color:var(--muted)">${l.u}</span></div></div><span class="chip ${l.st==='ok'?'teal':'red'}">${l.st==='ok'?'Normal':'Bajo'}</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:end;margin-top:8px"><span style="font-size:12px;color:var(--muted)">Ref. ${l.r}</span>${spark(l.hist,l.st==='ok'?'#4FA595':'#C0443B')}</div></div>`).join('')}</div>
+ <div class="card" style="margin-top:20px"><h3>Informes</h3>${estudios.map(e=>`<div class="li"><div class="iconbox ib-${e.k}" style="width:40px;height:40px">${ic('doc')}</div><div><div class="t">${e.n}</div><div class="m">${e.f} · ${e.sede}</div></div><div class="r">${e.s==='Disponible'?`<button class="btn ghost sm" onclick="toast('Descargando PDF…')">${ic('dl','style="width:16px;height:16px"')}<span class="hide-m">Descargar</span></button>`:`<span class="chip gold">${e.s}</span>`}</div></div>`).join('')}</div>`;
+
+VIEWS.datos=()=>`<div class="h1">Mis datos</div><p class="sub">Mantené tu información de contacto actualizada</p>
+ <div class="grid g2"><div class="card"><h3>Datos personales</h3>
+  <div class="f"><label>Nombre y apellido</label><input class="in" value="${P.name}"></div>
+  <div class="grid g2" style="gap:14px"><div class="f"><label>DNI</label><input class="in" value="${P.dni}" disabled></div><div class="f"><label>Fecha de nacimiento</label><input class="in" value="14/05/1985"></div></div>
+  <div class="f"><label>Email</label><input class="in" value="laura.fernandez@email.com"></div>
+  <div class="f"><label>Celular (WhatsApp para alarmas)</label><input class="in" value="+54 9 11 5555-0123"></div>
+  <div class="f"><label>Cobertura</label><select class="in"><option>OSDE 310</option><option>Particular</option></select></div>
+  <button class="btn dark" onclick="toast('Datos actualizados ✓')">Guardar cambios</button></div>
+  <div class="card"><h3>Ficha clínica</h3>
+   ${[['Cirugía',P.cx],['Fecha',P.cxDate],['Cirujano',DOCS.cir.n],['Altura',P.h+' m'],['Peso inicial',P.w0+' kg'],['Peso objetivo','72 kg'],['Alergias','Penicilina'],['Contacto de emergencia','Pablo Fernández · +54 9 11 5555-0456']].map(([a,b])=>`<div class="li"><div class="m" style="width:46%">${a}</div><div class="t" style="font-size:14px">${b}</div></div>`).join('')}
+  </div></div>`;
+
+/* ============ EQUIPO MÉDICO VIEWS ============ */
+const stChip=s=>s==='red'?'<span class="chip red">Fuera de curva</span>':s==='amber'?'<span class="chip amber">Atención</span>':'<span class="chip teal">En curva</span>';
+const lastOf=p=>p.w[p.w.length-1];
+const dev=p=>{const L=lastOf(p);return +(L[1]-expected(p.w0,p.h,L[0])).toFixed(1)};
+
+VIEWS.panel=()=>`<div class="hero"><div style="position:relative;z-index:1"><div class="hi">Sábado 28 de noviembre</div><div class="nm">Buenas tardes, Dr. Ríos</div><div class="meta">Tenés 2 alertas de peso y 5 recetas por generar</div></div>
+  <div class="right"><button class="btn gold" onclick="go('alertas')">${ic('alert')}Ver alertas</button></div></div>
+ <div class="lbl">Resumen</div>
+ <div class="grid g4">
+  ${[['Pacientes activos','148','users','gold'],['Fuera de curva','2','alert','red'],['Recetas pendientes',rxQueue.length,'rx','violet'],['Turnos el lunes','11','cal','teal']].map(([k,v,i,c])=>`<div class="card" style="display:flex;gap:14px;align-items:center"><div class="iconbox ib-${c}">${ic(i)}</div><div class="stat"><span class="k">${k}</span><span class="v" style="font-size:32px">${v}</span></div></div>`).join('')}
+ </div>
+ <div class="grid g2" style="margin-top:20px">
+  <div class="card"><h3>${ic('alert')}Alertas de peso<a class="more" onclick="go('alertas')">Ver todas →</a></h3>${PACS.filter(p=>p.st!=='ok').map(alertRow).join('')}</div>
+  <div class="card"><h3>${ic('rx')}Recetas por generar<a class="more" onclick="go('recetas')">Ver todas →</a></h3>${rxQueue.slice(0,4).map(rxRow).join('')||'<p style="color:var(--muted)">Sin pendientes 🎉</p>'}</div>
+ </div>
+ <div class="card" style="margin-top:20px"><h3>${ic('cal')}Lunes 30 de noviembre<a class="more" onclick="go('agenda')">Agenda semanal →</a></h3>
+  ${[['08:00','Quirófano','Bypass gástrico · Camila R.','q'],['11:30','Control 3 meses','Camila Suárez','c'],['12:00','Control 14 meses','Ricardo Gómez · ⚠ fuera de curva','c'],['14:00','Ateneo interdisciplinario','Sala 2 · Nutrición, Psicología, Clínica','r'],['16:00','Primera consulta','Evaluación prequirúrgica · 3 pacientes','c']].map(([h,t,m,k])=>`<div class="li"><div style="width:54px;font-weight:700;color:var(--olive)">${h}</div><i class="dot" style="background:${{q:'var(--red)',c:'var(--gold)',r:'var(--violet)'}[k]}"></i><div><div class="t">${t}</div><div class="m">${m}</div></div></div>`).join('')}
+ </div>`;
+const alertRow=p=>{const d=dev(p);return `<div class="alert ${p.st==='amber'?'amber':''}" style="cursor:pointer" onclick="go('pacientes','${p.id}')"><div class="av" style="width:40px;height:40px;font-size:12px;background:#fff">${p.ini}</div><div style="min-width:0;flex:1"><div class="t">${p.n} <span style="font-weight:500;color:var(--muted);font-size:13px">· ${p.cx}, mes ${p.m}</span></div><div class="m">${p.why}</div></div><div style="text-align:right;flex:none"><div style="font-weight:700;color:${d>0?'var(--red)':'var(--teal)'}">${d>0?'+':''}${d} kg</div><div style="font-size:11px;color:var(--muted)">vs. esperado</div></div></div>`;};
+const rxRow=(r,i)=>`<div class="li"><div class="iconbox ib-${r.k}" style="width:40px;height:40px">${ic('rx')}</div><div style="min-width:0"><div class="t">${r.p}</div><div class="m">${r.d}</div><span class="chip ${r.k}" style="margin-top:4px">${r.v}</span></div><div class="r"><button class="btn dark sm" onclick="genRx(${i})">Generar</button></div></div>`;
+function genRx(i){const r=rxQueue[i];modal(`<div class="h1" style="font-size:30px">Nueva receta</div><p class="sub" style="margin-bottom:18px">Prellenada con la indicación vigente</p>
+ <div class="f"><label>Paciente</label><input class="in" value="${r.p}" disabled></div><div class="f"><label>Medicamento</label><input class="in" value="${r.d}"></div>
+ <div class="f"><label>Posología</label><input class="in" value="Según indicación vigente"></div><div class="grid g2" style="gap:14px"><div class="f"><label>Duración</label><select class="in"><option>30 días</option><option>60 días</option><option>90 días</option></select></div><div class="f"><label>Envío</label><select class="in"><option>Portal + WhatsApp</option><option>Solo portal</option></select></div></div>
+ <div class="row" style="gap:10px"><button class="btn ghost" style="flex:1" onclick="closeModal()">Cancelar</button><button class="btn dark" style="flex:1" onclick="rxQueue.splice(${i},1);closeModal();toast('Receta electrónica emitida y enviada al paciente ✓');render()">Firmar y emitir</button></div>`);}
+
+VIEWS.alertas=()=>`<div class="h1">Alertas de peso</div><p class="sub">Pacientes cuyo peso se aparta de la curva esperada según tipo de tratamiento</p>
+ <div class="grid g2">${PACS.filter(p=>p.st!=='ok').map(p=>`<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div class="av">${p.ini}</div><div style="flex:1;min-width:0"><div style="font-weight:700">${p.n}</div><div style="font-size:13px;color:var(--muted)">${p.cx} · mes ${p.m} · ${p.age} años</div></div>${stChip(p.st)}</div>
+  ${weightChart({data:p.w,months:Math.max(p.m,6),w0:p.w0,height:p.h,h:200})}
+  <p style="font-size:14px;margin:10px 0 14px"><b>${p.why}.</b> Último control: ${p.last.toLowerCase()}.</p>
+  <div class="row" style="gap:8px"><button class="btn dark sm" onclick="go('pacientes','${p.id}')">Abrir ficha</button><button class="btn soft sm" onclick="toast('Turno prioritario ofrecido a ${p.n}')">Ofrecer turno prioritario</button><button class="btn ghost sm" onclick="toast('Derivado a Nutrición y Psicología')">Derivar al equipo</button></div></div>`).join('')}</div>`;
+
+VIEWS.pacientes=()=>{
+  if(sel)return ficha(PACS.find(p=>p.id===sel));
+  return `<div class="h1">Pacientes</div><p class="sub">148 pacientes en seguimiento activo</p>
+  <div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div style="position:relative;flex:1;min-width:200px">${ic('search','style="position:absolute;left:12px;top:12px;color:var(--muted)"')}<input class="in" style="padding-left:40px" placeholder="Buscar por nombre o DNI"></div><div class="pills"><button class="pill on">Todos</button><button class="pill">Fuera de curva</button><button class="pill">Post-quirúrgicos</button><button class="pill">Farmacológico</button></div></div>
+  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Paciente</th><th class="hm">Tratamiento</th><th class="hm">Mes</th><th>Peso</th><th class="hm">Desvío</th><th class="hm">Tendencia</th><th>Estado</th></tr></thead><tbody>
+  ${PACS.map(p=>{const L=lastOf(p),d=dev(p);return `<tr class="click" onclick="go('pacientes','${p.id}')"><td><div class="who"><div class="av">${p.ini}</div><div><b>${p.n}</b><div style="font-size:12px;color:var(--muted)">${p.age} años</div></div></div></td><td class="hm">${p.cx}</td><td class="hm">${p.m}</td><td><b>${L[1]}</b> kg</td><td class="hm" style="color:${d>0?'var(--red)':'var(--teal)'};font-weight:600">${d>0?'+':''}${d} kg</td><td class="hm">${spark(p.w.slice(-6).map(x=>x[1]),p.st==='red'?'#C0443B':p.st==='amber'?'#C98A1B':'#4FA595')}</td><td>${stChip(p.st)}</td></tr>`}).join('')}
+  </tbody></table></div></div>`;
+};
+function ficha(p){
+  const L=lastOf(p),d=dev(p);
+  const notes=[{doc:'cir',f:'20 Nov. 2026',n:'Revisar adherencia a pautas. Si persiste la tendencia, solicitar SEGD.'},{doc:'nut',f:'12 Nov. 2026',n:'Refiere picoteo nocturno. Se reorganizan colaciones y se refuerza proteína.'},{doc:'psi',f:'05 Nov. 2026',n:'Estrés laboral elevado. Se sugiere aumentar frecuencia a quincenal.'},{doc:'cli',f:'22 Oct. 2026',n:'Laboratorio: ferritina 22, B12 en límite inferior. Ajustar suplementación.'},{doc:'end',f:'02 Oct. 2026',n:'Perfil glucémico normal. Sin medicación hipoglucemiante.'}];
+  return `<button class="btn ghost sm" onclick="go('pacientes')" style="margin-bottom:16px">${ic('back','style="width:16px;height:16px"')}Pacientes</button>
+  <div class="card" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div class="av" style="width:64px;height:64px;font-size:20px">${p.ini}</div><div style="flex:1;min-width:200px"><div class="serif" style="font-size:34px;line-height:1">${p.n}</div><div style="color:var(--muted);font-size:14px;margin-top:4px">${p.age} años · ${p.h} m · ${p.cx} · Mes ${p.m} · OSDE 310</div></div>${stChip(p.st)}
+   <div class="row" style="gap:8px"><button class="btn soft sm" onclick="addNote()">${ic('note','style="width:16px;height:16px"')}Indicación</button><button class="btn ghost sm" onclick="toast('Solicitud de estudios enviada')">${ic('doc','style="width:16px;height:16px"')}Pedir estudios</button><button class="btn dark sm" onclick="toast('Videollamada iniciada')">${ic('video','style="width:16px;height:16px"')}Contactar</button></div></div>
+  <div class="grid g4" style="margin-top:20px">
+   <div class="card stat"><span class="k">Peso actual</span><span class="v">${L[1]}<small>kg</small></span></div>
+   <div class="card stat"><span class="k">Desvío vs. curva</span><span class="v ${d>0?'up':'down'}">${d>0?'+':''}${d}<small>kg</small></span></div>
+   <div class="card stat"><span class="k">%PEP</span><span class="v">${Math.round((p.w0-L[1])/(p.w0-ideal(p.h))*100)}<small>%</small></span></div>
+   <div class="card stat"><span class="k">Adherencia a suplementos</span><span class="v">${p.st==='red'?'61':'92'}<small>%</small></span></div>
+  </div>
+  <div class="tabs" style="margin-top:24px">${[['resumen','Resumen'],['indicaciones','Indicaciones del equipo'],['estudios','Estudios'],['historial','Historial completo']].map(([k,l])=>`<button class="${pTab===k?'on':''}" onclick="pTab='${k}';render()">${l}</button>`).join('')}</div>
+  ${pTab==='resumen'?`<div class="grid g21"><div class="card"><h3>Curva de peso</h3>${weightChart({data:p.w,months:Math.max(p.m,6),w0:p.w0,height:p.h,h:260})}</div>
+    <div class="card"><h3>Medicación activa</h3>${meds.slice(0,5).map(m=>`<div class="li"><i class="dot" style="background:var(--${m.k==='gold'?'gold':m.k})"></i><div><div class="t" style="font-size:14px">${m.n}</div><div class="m">${m.f} · ${m.t}</div></div></div>`).join('')}</div></div>
+    <div class="grid g2" style="margin-top:20px"><div class="card"><h3>Últimas indicaciones</h3><div class="tl">${notes.slice(0,3).map(tlRow).join('')}</div></div><div class="card"><h3>Últimos laboratorios</h3>${labs.slice(0,4).map(l=>`<div class="li"><div style="flex:1"><div class="t" style="font-size:14px">${l.n}</div><div class="m">Ref. ${l.r}</div></div>${spark(l.hist,l.st==='ok'?'#4FA595':'#C0443B')}<div class="r" style="width:80px"><b>${l.v}</b> <span class="m">${l.u}</span></div></div>`).join('')}</div></div>`
+  :pTab==='indicaciones'?`<div class="card"><h3>Indicaciones de todo el equipo<button class="btn dark sm" style="margin-left:auto" onclick="addNote()">${ic('plus')}Nueva</button></h3><div class="tl">${notes.map(tlRow).join('')}</div></div>`
+  :pTab==='estudios'?`<div class="grid g3">${labs.map(l=>`<div class="card"><div style="font-size:13px;color:var(--muted)">${l.n}</div><div class="serif" style="font-size:30px">${l.v} <span style="font-family:'Plus Jakarta Sans';font-size:12px;color:var(--muted)">${l.u}</span></div>${spark(l.hist,l.st==='ok'?'#4FA595':'#C0443B')}</div>`).join('')}</div><div class="card" style="margin-top:20px">${estudios.map(e=>`<div class="li"><div class="iconbox ib-${e.k}" style="width:40px;height:40px">${ic('doc')}</div><div><div class="t">${e.n}</div><div class="m">${e.f}</div></div><div class="r"><button class="btn ghost sm">Ver</button></div></div>`).join('')}</div>`
+  :`<div class="card"><h3>Historial completo</h3><div class="tl">${[...notes,...pasados.slice(3)].map(tlRow).join('')}<div class="e" style="--c:var(--red)"><div class="h"><b>${DOCS.cir.n}</b><span class="chip red">Cirugía</span><span>Ingreso</span></div><p>${p.cx} sin complicaciones. Peso inicial ${p.w0} kg. Alta a las 48 h.</p></div></div></div>`}`;
+}
+function addNote(){modal(`<div class="h1" style="font-size:30px">Nueva indicación</div><p class="sub" style="margin-bottom:18px">Visible para todo el equipo y, si lo elegís, para el paciente</p>
+ <div class="f"><label>Indicación</label><textarea class="in" rows="4" placeholder="Escribí la indicación…"></textarea></div>
+ <div class="f"><label>Notificar a</label><div class="pills">${['nut','psi','cli','end'].map(k=>`<button class="pill" onclick="this.classList.toggle('on')">${DOCS[k].e}</button>`).join('')}</div></div>
+ <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:18px"><input type="checkbox" checked> Mostrar al paciente en su portal</label>
+ <div class="row" style="gap:10px"><button class="btn ghost" style="flex:1" onclick="closeModal()">Cancelar</button><button class="btn dark" style="flex:1" onclick="closeModal();toast('Indicación guardada y compartida ✓')">Guardar</button></div>`);}
+
+VIEWS.recetas=()=>`<div class="h1">Recetas pendientes</div><p class="sub">Generadas automáticamente cuando un tratamiento está por vencer o el paciente lo solicita</p>
+ <div class="grid g21"><div class="card">${rxQueue.map(rxRow).join('')||'<p style="color:var(--muted);padding:20px 0">No hay recetas pendientes 🎉</p>'}</div>
+ <div class="card"><h3>Reglas de alerta</h3>${[['Medicación crónica','Avisar 7 días antes de agotarse'],['Vitamina B12 inyectable','Avisar tras cada aplicación'],['Suplementos post-cirugía','Renovación cada 60 días'],['Pedido del paciente','Inmediato']].map(([a,b])=>`<div class="li"><div><div class="t" style="font-size:14px">${a}</div><div class="m">${b}</div></div><div class="r"><div class="switch on"></div></div></div>`).join('')}</div></div>`;
+
+VIEWS.agenda=()=>{
+  const days=[['Lun','30'],['Mar','1'],['Mié','2'],['Jue','3'],['Vie','4']];
+  const ev=[[0,8,3,'q','Quirófano','Bypass gástrico'],[0,11.5,.5,'c','Control 3m','C. Suárez'],[0,12,.5,'c','Control 14m','R. Gómez ⚠'],[0,14,1.5,'r','Ateneo','Equipo interdisciplinario'],[0,16,1.5,'c','Primeras consultas','3 pacientes'],
+   [1,9,.5,'c','Control 8m','L. Fernández'],[1,9.5,2,'c','Consultorio','6 turnos'],[1,14,2,'a','Videoconsultas','4 pacientes'],
+   [2,8,4,'q','Quirófano','2 mangas gástricas'],[2,15,1,'c','Control','V. Ortiz ⚠'],
+   [3,9,3,'c','Consultorio','8 turnos'],[3,13,1,'a','Grupo de apoyo','Post-quirúrgicos'],[3,17,1.5,'r','Reunión informativa','Abierta a la comunidad'],
+   [4,8,3,'q','Quirófano','Bypass + revisión'],[4,12,2,'c','Consultorio','5 turnos']];
+  const hrs=[8,9,10,11,12,13,14,15,16,17,18];
+  return `<div class="h1">Agenda</div><p class="sub">Semana del 30 de noviembre al 4 de diciembre</p>
+  <div class="row" style="gap:8px;margin-bottom:16px;align-items:center"><button class="btn ghost sm">‹</button><button class="btn ghost sm">Hoy</button><button class="btn ghost sm">›</button>
+   <div class="legend" style="margin:0 0 0 auto"><span><i class="dot" style="background:var(--gold)"></i>Consultas</span><span><i class="dot" style="background:var(--red)"></i>Quirófano</span><span><i class="dot" style="background:var(--teal)"></i>Virtual / grupal</span><span><i class="dot" style="background:var(--violet)"></i>Equipo</span></div>
+   <button class="btn dark sm" onclick="toast('Nueva actividad')">${ic('plus')}Actividad</button></div>
+  <div class="card" style="overflow-x:auto;padding:12px"><div class="week">
+   <div></div>${days.map((d,i)=>`<div class="hd ${i===0?'today':''}">${d[0]}<b>${d[1]}</b></div>`).join('')}
+   <div>${hrs.map(h=>`<div class="hr">${h}:00</div>`).join('')}</div>
+   ${days.map((_,di)=>`<div class="col">${hrs.map(()=>'<div class="slot"></div>').join('')}${ev.filter(e=>e[0]===di).map(e=>`<div class="ev ${e[3]}" style="top:${(e[1]-8)*52+2}px;height:${e[2]*52-4}px"><b>${e[4]}</b>${e[5]}</div>`).join('')}</div>`).join('')}
+  </div></div>`;
+};
+
+setRole('p');
+</script>
+</body>
+</html>
