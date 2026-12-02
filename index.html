@@ -225,7 +225,7 @@ main{flex:1;min-width:0;padding:32px 40px 60px}
 </style>
 </head>
 <body>
-<div class="ribbon"><b>Propuesta de diseño</b> · prototipo navegable con datos ficticios — sugerencia de un paciente para el equipo de OCMI</div>
+<div class="ribbon"><b>Propuesta de diseño</b> · prototipo navegable · datos de ejemplo con la forma de la API de OpenMedica (modo demo) — sugerencia de un paciente para el equipo de OCMI</div>
 <header>
   <div class="logo">
     <svg viewBox="0 0 48 48"><path d="M17 4l13 13-13 13L4 17z" fill="#C9B88E"/><path d="M30 17l13 13-13 13-13-13z" fill="#4FA595"/><path d="M17 30l13-13 0 0-13-13z" fill="none"/><path d="M23.5 23.5l6.5-6.5 6.5 6.5-6.5 6.5z" fill="#5B4A22"/><path d="M10 30l7-7 7 7-7 7z" fill="#6E5C2E" opacity=".85"/></svg>
@@ -275,10 +275,92 @@ main{flex:1;min-width:0;padding:32px 40px 60px}
 <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
 <symbol id="i-note" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
 <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H14a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5.5"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="i-food" viewBox="0 0 24 24"><path d="M5 3v8a3 3 0 0 0 6 0V3M8 11v10M17 3c-2 0-3 2-3 5s1 4 3 4 0 0 0 0v9"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></symbol>
 </defs>
 </svg>
 
 <script>
+/* ============================================================================
+   CAPA DE INTEGRACIÓN · OpenMedica  (OM)
+   ----------------------------------------------------------------------------
+   Contrato real relevado del portal https://portal.openmedica.ar/ocmi/
+   · Gateway único:  https://srv0.openmedica.com.ar/f/ocmi-i   (GET)
+   · Parámetros:     ?p=<base64(querystring)>&h=<hash de integridad>
+                     dentro de "p" viaja  comando=<COMANDO>  + credenciales firmadas.
+   · Autenticación:  las credenciales del paciente viajan FIRMADAS dentro del
+                     payload (no hay token Bearer). Por eso la llamada real solo
+                     puede originarse desde un backend que conozca la firma "h".
+                     => Un front en github.io NO puede llamar directo (CORS + firma).
+                        La conexión productiva la implementa OCMI/OpenMedica con un
+                        proxy propio que resuelva USE_MOCK=false.
+   · Al iniciar sesión, el portal precarga catálogos (medicos, especialidades,
+     sucursales, consultorios, paciente) y los cachea en sessionStorage.
+
+   Formas de objeto confirmadas (campos reales):
+     paciente      : idpac, nombre, cobertura, telefono, movil, email, tip_doc,
+                     nro_doc, carnet, turnos, videoportal, cobertura_activa,
+                     plan_activo, familiares, ...
+     medico        : idmed, medico, especialidad, idespe, tipo, obs_web
+     especialidad  : especialidad, idespe, tipo, requiere_prescripcion, palabras_busqueda
+     sucursal      : idsucursal, sucursal, video, latitud, longitud, mapa
+     consultorio   : idconsultorio, idsucursal, consultorio, direccion, localidad, ubicacion
+   Comando confirmado: PRTTURNOSPACIENTE (turnos del paciente).
+   ========================================================================== */
+const OM={
+  USE_MOCK:true,                                   // ← poner false en producción (con proxy propio)
+  base:'https://srv0.openmedica.com.ar/f/ocmi-i',
+  // Mapa de cada función del portal → comando del gateway.
+  comandos:{
+    turnosPaciente:'PRTTURNOSPACIENTE',
+    disponibilidad:'PRTDISPONIBILIDAD',   // relevado por patrón (confirmar en backend)
+    resultados:'PRTRESULTADOS',
+    recetas:'PRTRECETAS',
+    misMedicos:'PRTMISMEDICOS',
+    reservar:'PRTRESERVARTURNO'
+  },
+  cache:{},
+  // En producción: firmar el payload en el backend y fetch(this.base+'?p='+p+'&h='+h).
+  async call(comando,params={}){
+    if(this.USE_MOCK) return MOCK[comando] ? MOCK[comando](params) : [];
+    // const {p,h}=await backendFirmar(comando,params);            // ← firma server-side
+    // return fetch(`${this.base}?p=${p}&h=${h}`).then(r=>r.json());
+  },
+  // Precarga (como el portal real, que cachea catálogos al iniciar sesión).
+  async preload(cmds){for(const c of cmds)this.cache[c]=await this.call(c);},
+  // Lectura SÍNCRONA para el render. En demo devuelve el MOCK; en prod, la caché precargada.
+  get(comando,params={}){return this.USE_MOCK?(MOCK[comando]?MOCK[comando](params):[]):(this.cache[comando]||[]);}
+};
+// Catálogos REALES de OCMI (nombres tal cual los devuelve OpenMedica)
+const REAL_ESPECIALIDADES=['CARDIOLOGIA','CIRUGIA PLASTICA','CLINICA MEDICA','DERMATOLOGIA','DIABETOLOGIA','DIABETOLOGIA/ENDOCRINOLOGIA','ENDOCRINOLOGIA','ESP. TRATAMIENTO FARMACOLOGICO','FLEBOLOGIA','GASTROENTEROLOGIA','HEMATOLOGIA','HEPATOLOGIA','NEUMONOLOGIA','NUTRICION','PROCTOLOGIA/ CIRUGIA GENERAL','REUMATOLOGIA','TOCOGINECOLOGIA','UROLOGIA'];
+const REAL_SUCURSALES=[{idsucursal:8,sucursal:'CASA CENTRAL',video:'S'},{idsucursal:9,sucursal:'SINCLAIR',video:'S'}];
+// Datos de ejemplo con la FORMA de la API real (reemplazables por la respuesta del gateway)
+const MOCK={
+  PRTTURNOSPACIENTE:()=>turnos.map((t,i)=>({idturno:1000+i,fecha:`${t.d}-12-2026`,hora:t.h,idmed:i,medico:(t.doc?DOCS[t.doc].n:'LABORATORIO'),especialidad:(t.doc?DOCS[t.doc].e:'LABORATORIO'),idsucursal:t.sede==='Sinclair'?9:8,sucursal:t.sede,modalidad:t.mod,estado:'C'})),
+  // Resultados de estudios (campos inferidos de la UI del portal: servicio, paciente, fecha, archivo descargable)
+  PRTRESULTADOS:()=>[
+    {idestudio:42777,servicio:'SERVICIO LABORATORIO',estudio:'Laboratorio completo',paciente:P.name,fecha:'02-11-2026',archivo:'lab_42777.pdf',estado:'Disponible'},
+    {idestudio:42310,servicio:'CENTRO DE IMAGENES',estudio:'Densitometría ósea',paciente:P.name,fecha:'15-10-2026',archivo:'densito_42310.pdf',estado:'Disponible'},
+    {idestudio:41988,servicio:'DIAGNOSTICO POR IMAGENES',estudio:'Ecografía abdominal',paciente:P.name,fecha:'10-09-2026',archivo:'eco_41988.pdf',estado:'Disponible'},
+    {idestudio:43120,servicio:'SERVICIO LABORATORIO',estudio:'Laboratorio de control',paciente:P.name,fecha:'14-12-2026',archivo:null,estado:'Programado'}
+  ],
+  // Recetas / prescripciones emitidas (campos inferidos de la UI: médico, paciente, tipo, fecha, archivo)
+  PRTRECETAS:()=>[
+    {idreceta:90412,medico:'BELLO ARIAS MERCEDES',paciente:P.name,tipo:'Receta',fecha:'03-09-2026',archivo:'rec_90412.pdf'},
+    {idreceta:90408,medico:'BELLO ARIAS MERCEDES',paciente:P.name,tipo:'Receta',fecha:'03-09-2026',archivo:'rec_90408.pdf'},
+    {idreceta:89755,medico:'MILMANIENE MARTIN',paciente:P.name,tipo:'Receta',fecha:'31-07-2026',archivo:'rec_89755.pdf'},
+    {idreceta:89401,medico:'MILMANIENE MARTIN',paciente:P.name,tipo:'Receta',fecha:'29-06-2026',archivo:'rec_89401.pdf'},
+    {idreceta:88990,medico:'BELLO ARIAS MERCEDES',paciente:P.name,tipo:'Receta',fecha:'04-06-2026',archivo:'rec_88990.pdf'},
+    {idreceta:88612,medico:'BASTIDAS NAVARRO AMANDA BELEN',paciente:P.name,tipo:'Receta',fecha:'29-05-2026',archivo:'rec_88612.pdf'}
+  ]
+};
+// dd-mm-yyyy → "02 Nov. 2026"
+const MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const fFecha=s=>{const[d,m,y]=s.split('-');return `${d} ${MESES[+m-1]}. ${y}`;};
 /* ============ DATA (ficticia) ============ */
 const ic=(n,s='')=>`<svg class="ic" ${s}><use href="#i-${n}"/></svg>`;
 const DOCS={
@@ -331,18 +413,56 @@ const labs=[
   {n:'Albúmina',v:4.1,u:'g/dl',r:'3.5–5',st:'ok',hist:[4.3,3.9,4.0,4.1]}
 ];
 
+/* ============ PROCESO BARIÁTRICO (recorrido del paciente) ============ */
+const pesoPre=[[-10,131.0],[-8,128.4],[-6,127.1],[-4,125.9],[-2,124.9],[0,124.5]];
+const FASES_ALIM=[
+  {n:'Líquidos claros',t:'Días 1 a 3',ej:'Agua, caldo colado, gelatina dietética, infusiones suaves',si:'done'},
+  {n:'Líquidos completos',t:'Semana 1 y 2',ej:'Leche descremada, yogur bebible, sopas licuadas, proteína en polvo',si:'done'},
+  {n:'Puré / semisólido',t:'Semana 3 y 4',ej:'Purés suaves, clara de huevo, queso blanco, carnes procesadas',si:'done'},
+  {n:'Blando',t:'Semana 5 y 6',ej:'Pescado, pollo desmenuzado, vegetales cocidos, legumbres pisadas',si:'done'},
+  {n:'General adaptada',t:'Desde la semana 7',ej:'Alimentación variada en porciones chicas, priorizando proteína',si:'current'}
+];
+const ALERTAS_INT=[
+  {i:'drop',t:'Drenaje',n:'Es normal un líquido rosado o amarillento. Avisá si sale sangre roja abundante, si el drenaje se sale o si la zona se hincha mucho.'},
+  {i:'pill',t:'Vía intravenosa',n:'Avisá si se tapa, si duele o se hincha el brazo, si no pasa el suero o si el apósito está mojado o despegado.'},
+  {i:'alert',t:'Fiebre',n:'Tomate la temperatura si tenés escalofríos. Avisá si supera los 38 °C.'},
+  {i:'heart',t:'Dolor en la pantorrilla',n:'Dolor, hinchazón o calor en una pierna puede indicar un trombo. Avisá de inmediato.'},
+  {i:'food',t:'Náuseas o vómitos',n:'Algo de náusea es esperable. Avisá si no retenés ni líquidos o si los vómitos son frecuentes.'},
+  {i:'shield',t:'Respiración',n:'Avisá si te falta el aire, sentís el pecho apretado o el corazón muy acelerado.'}
+];
+const CONTROLES=[
+  {c:'Control de herida y drenaje',q:'A los 7 días',doc:'cir',st:'done'},
+  {c:'Control del mes',q:'1 mes',doc:'cir',st:'done'},
+  {c:'Nutrición + laboratorio',q:'3 meses',doc:'nut',st:'done'},
+  {c:'Laboratorio completo + densitometría',q:'6 meses',doc:'cli',st:'done'},
+  {c:'Control 9 meses',q:'9 meses',doc:'cir',st:'next'},
+  {c:'Control anual de por vida',q:'12 meses',doc:'cli',st:'future'}
+];
+const PROCESO=[
+  {id:'eval',fase:'Evaluación inicial',est:'done',per:'Enero 2026',ic:'steth',desc:'Primera consulta con el equipo y estudios prequirúrgicos.'},
+  {id:'prep',fase:'Preparación pre-quirúrgica',est:'done',per:'Febrero 2026',ic:'flag',desc:'Plan de alimentación, descenso previo, estudios y autorización de la cobertura.'},
+  {id:'cirugia',fase:'Cirugía',est:'done',per:'12 de marzo 2026',ic:'calplus',desc:'Bypass gástrico en Casa Central.'},
+  {id:'intern',fase:'Internación y post-operatorio inmediato',est:'done',per:'12 al 14 de marzo',ic:'shield',desc:'48 h de internación con controles y signos de alerta.'},
+  {id:'prog',fase:'Progresión alimentaria',est:'done',per:'Marzo a mayo 2026',ic:'food',desc:'Avance por fases, de líquidos a alimentación general.'},
+  {id:'seg',fase:'Seguimiento a largo plazo',est:'current',per:'Desde junio 2026',ic:'heart',desc:'Controles periódicos, laboratorio y suplementación de por vida.'}
+];
+
 /* pacientes para el equipo médico */
 const mkW=(w0,h,n,drift)=>{const a=[];for(let i=0;i<=n;i++){let e=expected(w0,h,i);a.push([i,+(e+drift(i)).toFixed(1)])}return a};
 const PACS=[
-  {id:'rg',n:'Ricardo Gómez',ini:'RG',age:52,h:1.78,cx:'Manga gástrica',m:14,w0:138,w:mkW(138,1.78,14,i=>i<10?-1:(i-10)*2.4),st:'red',why:'+6,8 kg en 10 semanas, fuera de curva',last:'Hace 6 semanas'},
-  {id:'vo',n:'Valeria Ortiz',ini:'VO',age:36,h:1.62,cx:'Bypass gástrico',m:7,w0:109,w:mkW(109,1.62,7,i=>i<4?0:(i-4)*2.1),st:'red',why:'Por encima del rango esperado desde el mes 5',last:'Hace 3 semanas'},
-  {id:'ja',n:'Jorge Acosta',ini:'JA',age:47,h:1.74,cx:'Manga gástrica',m:9,w0:131,w:mkW(131,1.74,9,i=>i<6?-.5:(i-6)*1.3),st:'amber',why:'Meseta de 3 meses, sin descenso',last:'Hace 5 semanas'},
-  {id:'lf',n:'Laura Fernández',ini:'LF',age:41,h:1.66,cx:'Bypass gástrico',m:8,w0:124.5,w:P.weights.map(x=>[...x]),st:'ok',why:'Por debajo de la curva esperada',last:'Hace 10 días'},
-  {id:'mb',n:'Marcela Benítez',ini:'MB',age:58,h:1.58,cx:'Manga gástrica',m:22,w0:102,w:mkW(102,1.58,22,i=>-1.5),st:'ok',why:'Estable en mantenimiento',last:'Hace 1 mes'},
-  {id:'dp',n:'Diego Pereyra',ini:'DP',age:33,h:1.81,cx:'Tratamiento farmacológico',m:5,w0:118,w:mkW(118,1.81,5,i=>i*.6),st:'amber',why:'Descenso más lento de lo esperado',last:'Hace 2 semanas'},
-  {id:'cs',n:'Camila Suárez',ini:'CS',age:29,h:1.65,cx:'Bypass gástrico',m:3,w0:112,w:mkW(112,1.65,3,i=>-.8),st:'ok',why:'Dentro de la curva',last:'Hace 4 días'},
-  {id:'hn',n:'Héctor Navarro',ini:'HN',age:61,h:1.70,cx:'Bypass gástrico',m:30,w0:126,w:mkW(126,1.70,30,i=>i>24?(i-24)*.9:0),st:'amber',why:'Reganancia leve (+5 kg en 6 meses)',last:'Hace 2 meses'}
+  {id:'rg',n:'Ricardo Gómez',ini:'RG',age:52,h:1.78,cx:'Manga gástrica',m:14,w0:138,w:mkW(138,1.78,14,i=>i<10?-1:(i-10)*2.4),st:'red',fase:'seg',why:'+6,8 kg en 10 semanas, fuera de curva',last:'Hace 6 semanas'},
+  {id:'vo',n:'Valeria Ortiz',ini:'VO',age:36,h:1.62,cx:'Bypass gástrico',m:7,w0:109,w:mkW(109,1.62,7,i=>i<4?0:(i-4)*2.1),st:'red',fase:'seg',why:'Por encima del rango esperado desde el mes 5',last:'Hace 3 semanas'},
+  {id:'ms',n:'Marta Silva',ini:'MS',age:44,h:1.60,cx:'Bypass gástrico (programado)',m:0,w0:121,w:pesoPre.map(x=>[...x]),st:'prep',fase:'prep',pre:{cxFecha:'20 Ene. 2026',aprob:'pendiente',endo:'sin agendar',metaPre:'Faltan 2,5 kg del descenso pre-quirúrgico'},why:'Autorización de cobertura pendiente · endoscopia sin agendar',last:'Hace 8 días'},
+  {id:'ea',n:'Esteban Ayala',ini:'EA',age:38,h:1.75,cx:'Manga gástrica (programado)',m:0,w0:134,w:[[-6,140],[-4,138],[-2,136],[0,134]],st:'prep',fase:'prep',pre:{cxFecha:'03 Feb. 2026',aprob:'autorizada',endo:'12 Ene. 2026',metaPre:'Descenso pre-quirúrgico en curso'},why:'Listo para cirugía · falta control pre-anestésico',last:'Hace 2 días'},
+  {id:'ci',n:'Carla Ibáñez',ini:'CI',age:31,h:1.68,cx:'Bypass gástrico',m:1,w0:115,w:[[0,115],[0.5,110.2],[1,106.8]],st:'intern',fase:'prog',why:'Post-operatorio reciente · progresión a puré',last:'Hace 3 días'},
+  {id:'lf',n:'Laura Fernández',ini:'LF',age:41,h:1.66,cx:'Bypass gástrico',m:8,w0:124.5,w:P.weights.map(x=>[...x]),st:'ok',fase:'seg',why:'Por debajo de la curva esperada',last:'Hace 10 días'},
+  {id:'mb',n:'Marcela Benítez',ini:'MB',age:58,h:1.58,cx:'Manga gástrica',m:22,w0:102,w:mkW(102,1.58,22,i=>-1.5),st:'ok',fase:'seg',why:'Estable en mantenimiento',last:'Hace 1 mes'},
+  {id:'dp',n:'Diego Pereyra',ini:'DP',age:33,h:1.81,cx:'Tratamiento farmacológico',m:5,w0:118,w:mkW(118,1.81,5,i=>i*.6),st:'amber',fase:'seg',why:'Descenso más lento de lo esperado',last:'Hace 2 semanas'},
+  {id:'cs',n:'Camila Suárez',ini:'CS',age:29,h:1.65,cx:'Bypass gástrico',m:3,w0:112,w:mkW(112,1.65,3,i=>-.8),st:'ok',fase:'seg',why:'Dentro de la curva',last:'Hace 4 días'},
+  {id:'hn',n:'Héctor Navarro',ini:'HN',age:61,h:1.70,cx:'Bypass gástrico',m:30,w0:126,w:mkW(126,1.70,30,i=>i>24?(i-24)*.9:0),st:'amber',fase:'seg',why:'Reganancia leve (+5 kg en 6 meses)',last:'Hace 2 meses'}
 ];
+const FASE_LABEL={prep:'Pre-quirúrgico',prog:'Post-op / progresión',seg:'Seguimiento'};
+const FASE_CHIP={prep:'blue',prog:'violet',seg:'teal'};
 let rxQueue=[
   {p:'Laura Fernández',d:'Omeprazol 20 mg · 30 comp.',v:'Se agota en 3 días',k:'red'},
   {p:'Ricardo Gómez',d:'Vitamina B12 1000 µg · 3 amp.',v:'Última dosis aplicada',k:'amber'},
@@ -356,16 +476,16 @@ let role='p', view='inicio', sel=null, nuevoMode='combo', comboSpecs=['cir','nut
 
 const NAV={
  p:[
-  {g:null,items:[['inicio','Inicio','home'],['peso','Mi peso','scale'],['medicacion','Medicación y vitaminas','pill']]},
+  {g:null,items:[['inicio','Inicio','home'],['proceso','Mi proceso','route'],['peso','Mi peso','scale'],['medicacion','Medicación y vitaminas','pill']]},
   {g:'Turnos',items:[['turnos','Próximos turnos','cal'],['nuevo','Nuevo turno','calplus'],['historial','Médicos e historial','steth']]},
-  {g:'Documentos',items:[['estudios','Resultados de estudios','doc']]},
+  {g:'Documentos',items:[['estudios','Resultados de estudios','doc'],['recetasp','Recetas / Prescripciones','rx']]},
   {g:'Mi cuenta',items:[['datos','Mis datos','user']]}
  ],
  m:[
   {g:null,items:[['panel','Panel','grid'],['alertas','Alertas de peso','alert',2],['pacientes','Pacientes','users'],['recetas','Recetas pendientes','rx',5],['agenda','Agenda','cal']]}
  ]
 };
-const BNAV={p:[['inicio','Inicio','home'],['peso','Peso','scale'],['medicacion','Tomas','pill'],['turnos','Turnos','cal']],
+const BNAV={p:[['inicio','Inicio','home'],['proceso','Proceso','route'],['peso','Peso','scale'],['turnos','Turnos','cal']],
             m:[['panel','Panel','grid'],['alertas','Alertas','alert',2],['pacientes','Pacientes','users'],['agenda','Agenda','cal']]};
 
 function setRole(r){role=r;view=r==='p'?'inicio':'panel';sel=null;
@@ -375,6 +495,7 @@ function setRole(r){role=r;view=r==='p'?'inicio':'panel';sel=null;
   uA.textContent=r==='p'?P.ini:'MR';render();}
 function go(v,s){view=v;sel=s||null;drawer(false);if(v==='pacientes'&&!s)pTab='resumen';render();window.scrollTo({top:0,behavior:'smooth'});}
 function drawer(o){side.classList.toggle('open',o);scrim.classList.toggle('show',o);}
+const demoTag=()=>OM.USE_MOCK?`<span class="chip" style="margin-left:8px;font-size:10px;letter-spacing:.08em" title="Datos de ejemplo vía adaptador OM (comando OpenMedica). En producción: OM.USE_MOCK=false">DEMO · API OpenMedica</span>`:'';
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2400);}
 function modal(h){mbox.innerHTML=h;modalEl().classList.add('show');}
 const modalEl=()=>document.getElementById('modal');
@@ -426,6 +547,12 @@ VIEWS.inicio=()=>{
   <div class="hero"><div style="position:relative;z-index:1"><div class="hi">Buenas tardes,</div><div class="nm">${P.name}</div><div class="meta">${P.cx} · ${P.cxDate} · Mes 8 de seguimiento</div></div>
    <div class="right"><button class="btn gold" onclick="openPeso()">${ic('scale')}Registrar peso</button><button class="btn" style="background:rgba(255,255,255,.12);color:#fff" onclick="go('nuevo')">${ic('calplus')}Sacar turno</button></div></div>
 
+  <div class="card" style="margin-top:20px"><h3>${ic('route')}Mi proceso<a class="more" onclick="go('proceso')">Ver detalle →</a></h3>
+   <div style="display:flex;gap:0;overflow-x:auto;padding-bottom:4px">${PROCESO.map((f,i)=>`<div onclick="procFase='${f.id}';go('proceso')" style="flex:1;min-width:120px;cursor:pointer;padding:0 6px;text-align:center;position:relative">
+     ${i<PROCESO.length-1?`<div style="position:absolute;top:19px;left:50%;right:-50%;height:2px;background:${f.est==='done'?'var(--teal)':'var(--line)'}"></div>`:''}
+     <div style="position:relative;z-index:1;width:40px;height:40px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;background:${f.est==='done'?'var(--teal)':f.est==='current'?'var(--gold)':'#fff'};border:2px solid ${f.est==='future'?'var(--line)':'transparent'};color:${f.est==='future'?'var(--muted)':'#fff'}">${f.est==='done'?ic('check','style="width:18px;height:18px;stroke-width:3"'):ic(f.ic,'style="width:18px;height:18px"')}</div>
+     <div style="font-size:12px;font-weight:600;line-height:1.2;color:${f.est==='current'?'var(--olive)':'var(--ink)'}">${f.fase}</div><div style="font-size:11px;color:var(--muted)">${estLabel[f.est]}</div></div>`).join('')}</div></div>
+
   <div class="lbl">Tu evolución</div>
   <div class="grid g4">
     <div class="card stat"><span class="k">Peso actual</span><span class="v">${L[1]}<small>kg</small></span><span class="d down">▼ 1,8 kg este mes</span></div>
@@ -463,6 +590,64 @@ function openPeso(){modal(`<div class="h1" style="font-size:30px">Registrar peso
 function savePeso(){const v=parseFloat(document.getElementById('nw').value);if(!v)return;P.weights.push([8.9,v]);closeModal();
   const out=v>expected(P.w0,P.h,8.9)*1.04;toast(out?'Peso registrado · tu equipo médico fue notificado':'Peso registrado ✓ Seguís dentro de tu curva');render();}
 
+/* ---- Mi proceso ---- */
+let procFase='seg';
+const estLabel={done:'Completada',current:'En curso',next:'Próxima',future:'Más adelante'};
+const estChip={done:'teal',current:'gold',next:'blue',future:''};
+function barPre(){const obj=118.5; const ini=pesoPre[0][1], act=pesoPre[pesoPre.length-1][1]; const meta=ini-obj, hecho=ini-act; const pct=Math.min(100,Math.round(hecho/meta*100));
+  return `<div style="margin-top:6px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span class="m">Meta: bajar ${meta.toFixed(1)} kg antes de operarte</span><b style="color:var(--teal)">${hecho.toFixed(1)} kg · ${pct}%</b></div><div style="height:12px;border-radius:999px;background:var(--line);overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--teal);border-radius:999px"></div></div><div style="font-size:12px;color:var(--muted);margin-top:6px">De ${ini} kg a ${act} kg · objetivo pre-quirúrgico ${obj} kg</div></div>`;}
+function modCard(ic_,titulo,chip,body){return `<div class="card" style="box-shadow:none;border:1px solid var(--line);margin-bottom:14px"><h3>${ic(ic_)}${titulo}${chip?`<span class="chip ${chip[1]}" style="margin-left:auto">${chip[0]}</span>`:''}</h3>${body}</div>`;}
+function faseBody(id){
+  if(id==='eval')return modCard('doc','Estudios prequirúrgicos',['Completos','teal'],
+    `${['Laboratorio completo','Electrocardiograma y riesgo quirúrgico','Ecografía abdominal','Evaluación psicológica','Evaluación nutricional'].map(s=>`<div class="li"><div class="check" style="background:var(--teal);border-color:var(--teal)">${ic('check','style="width:16px;height:16px;stroke-width:3"')}</div><div class="t" style="font-size:14px">${s}</div></div>`).join('')}`);
+  if(id==='prep')return `
+   ${modCard('food','Plan de alimentación pre-quirúrgico',['Dieta de 2 semanas','gold'],
+     `<p style="font-size:14px;color:#55534C">Dieta hipocalórica para reducir el tamaño del hígado y hacer la cirugía más segura.</p>
+      <div class="grid g2" style="gap:12px;margin-top:12px"><div><div class="lbl" style="margin:0 0 8px">Priorizar</div>${['Proteínas magras','Vegetales no feculentos','Agua (2 L/día)','Infusiones sin azúcar'].map(x=>`<div style="font-size:13px;padding:4px 0">✓ ${x}</div>`).join('')}</div><div><div class="lbl" style="margin:0 0 8px">Evitar</div>${['Harinas y azúcares','Frituras y grasas','Alcohol','Bebidas azucaradas'].map(x=>`<div style="font-size:13px;padding:4px 0;color:var(--red)">✕ ${x}</div>`).join('')}</div></div>
+      <button class="btn ghost full sm" style="margin-top:12px" onclick="toast('Descargando plan de alimentación…')">${ic('dl','style="width:16px;height:16px"')} Descargar plan completo</button>`)}
+   ${modCard('scale','Registro de descenso pre-cirugía',['En seguimiento','teal'],barPre())}
+   ${modCard('doc','Preparación para la endoscopia',['Agendada · 24 Feb','blue'],
+     `${[['Ayuno de 8 horas','No comer ni beber desde la noche anterior'],['Suspender ciertos medicamentos','Según indicación del gastroenterólogo'],['Ir con acompañante','Vas a estar sedada, no podés manejar'],['Llevar estudios previos','Y la orden de la obra social']].map(([a,b])=>`<div class="li"><div class="iconbox ib-blue" style="width:34px;height:34px">${ic('check')}</div><div><div class="t" style="font-size:14px">${a}</div><div class="m">${b}</div></div></div>`).join('')}`)}
+   ${modCard('shield','Autorización de la cobertura',['Autorizada','teal'],
+     `<div style="font-size:13px;color:var(--muted);margin-bottom:12px">OSDE 310 · Carnet 62/1234567-01</div>
+      <div class="tl">${[['Solicitud enviada','04 Feb. 2026','done'],['En auditoría médica','09 Feb. 2026','done'],['Autorizada · cód. 8842190','18 Feb. 2026','done']].map(([t,f,s])=>`<div class="e" style="--c:var(--teal)"><div class="h"><b>${t}</b><span>${f}</span></div></div>`).join('')}</div>`)}`;
+  if(id==='cirugia')return `
+   <div class="card" style="box-shadow:none;border:1px solid var(--gold);background:var(--gold-l);margin-bottom:14px"><div style="display:flex;gap:16px;align-items:center"><div class="date" style="background:#fff;width:70px"><b>12</b><span>MAR</span></div><div><div class="serif" style="font-size:26px;line-height:1">Bypass gástrico</div><div style="color:var(--olive);font-size:14px">Casa Central · Ingreso 06:30 h · Dr. Martín Ríos</div></div></div></div>
+   ${modCard('check','Checklist de ingreso',['Completado','teal'],
+     `${['Ayuno de 8 horas','Estudios prequirúrgicos al día','Autorización de la cobertura impresa','Bolso con faja post-quirúrgica y elementos de higiene','Baño con jabón antiséptico la noche previa','Quitarse esmalte, joyas y lentes de contacto'].map(s=>`<div class="li"><div class="check" style="background:var(--teal);border-color:var(--teal)">${ic('check','style="width:16px;height:16px;stroke-width:3"')}</div><div class="t" style="font-size:14px">${s}</div></div>`).join('')}`)}`;
+  if(id==='intern')return `
+   <div class="alert amber" style="margin-bottom:14px"><div class="iconbox ib-amber" style="width:40px;height:40px">${ic('alert')}</div><div><div class="t">Señales para avisar a enfermería o a tu equipo</div><div class="m">Durante la internación, ante cualquiera de estas situaciones no esperes: llamá.</div></div></div>
+   <div class="grid g2">${ALERTAS_INT.map(a=>`<div class="card" style="box-shadow:none;border:1px solid var(--line)"><div style="display:flex;gap:12px;align-items:flex-start"><div class="iconbox ib-red" style="width:40px;height:40px;flex:none">${ic(a.i)}</div><div><div style="font-weight:700;margin-bottom:4px">${a.t}</div><div style="font-size:13px;color:#55534C">${a.n}</div></div></div></div>`).join('')}</div>
+   ${modCard('heart','Cuidados durante la internación',null,
+     `${[['Movilización temprana','Caminar apenas el equipo lo autorice previene trombos.'],['Respiración','Ejercicios con el inspirómetro cada hora.'],['Hidratación','Tragos muy chicos y lentos de líquido permitido.'],['Faja','Usarla según te indiquen al levantarte.']].map(([a,b])=>`<div class="li"><div class="iconbox ib-teal" style="width:34px;height:34px">${ic('check')}</div><div><div class="t" style="font-size:14px">${a}</div><div class="m">${b}</div></div></div>`).join('')}`)}`;
+  if(id==='prog')return `
+   ${modCard('food','Fases de alimentación post-operatoria',['Fase actual: General','gold'],
+     `<p style="font-size:14px;color:#55534C;margin-bottom:14px">Se avanza de a poco. No pases a la fase siguiente sin el ok de Nutrición.</p>
+      ${FASES_ALIM.map((f,i)=>`<div class="med ${f.si==='done'?'done':''}" style="cursor:default"><div class="check" style="${f.si!=='current'?'background:var(--teal);border-color:var(--teal)':'border-color:var(--gold)'}">${f.si==='current'?`<i class="dot" style="background:var(--gold)"></i>`:ic('check','style="width:16px;height:16px;stroke-width:3"')}</div><div style="min-width:0;flex:1"><div class="t" style="font-weight:600">Fase ${i+1} · ${f.n} ${f.si==='current'?'<span class="chip gold" style="margin-left:4px">Estás acá</span>':''}</div><div class="m" style="font-size:12px">${f.ej}</div></div><div style="font-weight:600;color:var(--olive);font-size:13px;flex:none">${f.t}</div></div>`).join('')}`)}
+   ${modCard('shield','Cuidados en casa',null,
+     `${[['Proteína primero','Apuntá a 60–80 g por día; comé la proteína antes que el resto.'],['Porciones chicas y lento','Masticar mucho, comer en 20–30 min, sin líquidos durante la comida.'],['Hidratación','2 L de agua por día en tragos chicos, lejos de las comidas.'],['Herida y faja','Mantener la herida limpia y seca; usar la faja el tiempo indicado.'],['Suplementos','Arrancan en esta etapa y siguen de por vida.']].map(([a,b])=>`<div class="li"><div class="iconbox ib-teal" style="width:34px;height:34px">${ic('check')}</div><div><div class="t" style="font-size:14px">${a}</div><div class="m">${b}</div></div></div>`).join('')}`)}`;
+  if(id==='seg')return `
+   ${modCard('cal','Controles médicos posteriores',['De por vida','blue'],
+     `${CONTROLES.map(c=>{const d=DOCS[c.doc];const col=c.st==='done'?'teal':c.st==='next'?'gold':'';return `<div class="li"><div class="iconbox ib-${col||'blue'}" style="width:38px;height:38px">${ic(c.st==='done'?'check':'cal')}</div><div><div class="t" style="font-size:14px">${c.c}</div><div class="m">${c.q} · ${d.n}</div></div><div class="r">${c.st==='done'?'<span class="chip teal">Hecho</span>':c.st==='next'?`<button class="btn soft sm" onclick="go('nuevo')">Agendar</button>`:'<span class="chip">Programado</span>'}</div></div>`}).join('')}`)}
+   ${modCard('heart','Para toda la vida',null,
+     `<p style="font-size:14px;color:#55534C">El bypass es una herramienta: los hábitos sostienen el resultado. Laboratorio periódico, suplementación diaria, actividad física y acompañamiento nutricional y psicológico son parte del seguimiento permanente.</p>`)}`;
+  return '';
+}
+VIEWS.proceso=()=>{
+  const cur=PROCESO.find(f=>f.est==='current');
+  return `<div class="h1">Mi proceso</div><p class="sub">Tu recorrido bariátrico completo, de la evaluación inicial al seguimiento</p>
+  <div class="hero" style="margin-bottom:24px"><div style="position:relative;z-index:1"><div class="hi">Etapa actual</div><div class="nm" style="font-size:32px">${cur.fase}</div><div class="meta">${cur.desc}</div></div></div>
+  <div class="grid" style="grid-template-columns:300px minmax(0,1fr);gap:24px" id="procGrid">
+    <div class="card" style="align-self:start"><div class="lbl" style="margin:0 0 14px">Etapas</div>
+      <div class="tl" style="padding-left:30px">${PROCESO.map(f=>`<div class="e" style="--c:${f.est==='done'?'var(--teal)':f.est==='current'?'var(--gold)':'var(--line)'};cursor:pointer" onclick="procFase='${f.id}';render()"><div style="display:flex;align-items:center;gap:8px"><b style="color:${procFase===f.id?'var(--olive)':'var(--ink)'};${procFase===f.id?'':''}">${f.fase}</b></div><div class="h"><span>${f.per}</span><span class="chip ${estChip[f.est]}" style="font-size:10px">${estLabel[f.est]}</span></div></div>`).join('')}</div>
+    </div>
+    <div><div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><div class="iconbox ib-gold">${ic(PROCESO.find(f=>f.id===procFase).ic)}</div><div><div class="serif" style="font-size:28px;line-height:1">${PROCESO.find(f=>f.id===procFase).fase}</div><div class="m" style="font-size:13px">${PROCESO.find(f=>f.id===procFase).per} · ${estLabel[PROCESO.find(f=>f.id===procFase).est]}</div></div></div>
+    ${faseBody(procFase)}
+    <p style="font-size:12px;color:var(--muted);margin-top:4px">Esta información es orientativa y no reemplaza la indicación de tu equipo médico. Ante cualquier duda, comunicate con OCMI.</p></div>
+  </div>
+  <style>@media(max-width:900px){#procGrid{grid-template-columns:1fr!important}}</style>`;
+};
+
 VIEWS.peso=()=>`<div class="h1">Mi peso</div><p class="sub">Tu evolución comparada con la curva esperada para tu cirugía</p>
   <div class="card"><h3>Evolución desde la cirugía<button class="btn dark sm" style="margin-left:auto" onclick="openPeso()">${ic('plus')}Registrar</button></h3>${weightChart({data:P.weights,months:12,w0:P.w0,height:P.h,goal:72,h:300})}</div>
   <div class="grid g2" style="margin-top:20px">
@@ -496,7 +681,7 @@ VIEWS.nuevo=()=>{
   <div class="card">
     <div class="seg" style="margin-bottom:22px"><button class="${nuevoMode==='ind'?'on':''}" onclick="nuevoMode='ind';comboRes=null;render()">${ic('user','style="width:16px;height:16px;vertical-align:-3px"')} Individual</button><button class="${nuevoMode==='combo'?'on':''}" onclick="nuevoMode='combo';comboRes=null;render()">${ic('link','style="width:16px;height:16px;vertical-align:-3px"')} Chequeo combinado</button></div>
     ${nuevoMode==='ind'?`
-     <div class="f"><label>Especialidad</label><select class="in">${specs.map(s=>`<option>${DOCS[s].e}</option>`)}</select></div>
+     <div class="f"><label>Especialidad</label><select class="in"><option>SELECCIONAR</option>${REAL_ESPECIALIDADES.map(e=>`<option>${e}</option>`).join('')}</select></div>
      <div class="f"><label>Profesional</label><select class="in"><option>Cualquiera disponible</option>${specs.map(s=>`<option>${DOCS[s].n}</option>`)}</select></div>
      <div class="f"><label>Modalidad</label><div class="seg"><button class="on">Presencial</button><button>Videollamada</button></div></div>
      <div class="f"><label>Sede</label><select class="in"><option>Todas</option><option>Casa Central</option><option>Sinclair</option></select></div>
@@ -533,7 +718,12 @@ VIEWS.historial=()=>`<div class="h1">Médicos e historial</div><p class="sub">Pr
 VIEWS.estudios=()=>`<div class="h1">Resultados de estudios</div><p class="sub">Tus análisis con su evolución en el tiempo</p>
  <div class="grid g3">${labs.map(l=>`<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div style="font-size:13px;color:var(--muted)">${l.n}</div><div class="serif" style="font-size:34px;line-height:1.1">${l.v} <span style="font-family:'Plus Jakarta Sans';font-size:13px;color:var(--muted)">${l.u}</span></div></div><span class="chip ${l.st==='ok'?'teal':'red'}">${l.st==='ok'?'Normal':'Bajo'}</span></div>
   <div style="display:flex;justify-content:space-between;align-items:end;margin-top:8px"><span style="font-size:12px;color:var(--muted)">Ref. ${l.r}</span>${spark(l.hist,l.st==='ok'?'#4FA595':'#C0443B')}</div></div>`).join('')}</div>
- <div class="card" style="margin-top:20px"><h3>Informes</h3>${estudios.map(e=>`<div class="li"><div class="iconbox ib-${e.k}" style="width:40px;height:40px">${ic('doc')}</div><div><div class="t">${e.n}</div><div class="m">${e.f} · ${e.sede}</div></div><div class="r">${e.s==='Disponible'?`<button class="btn ghost sm" onclick="toast('Descargando PDF…')">${ic('dl','style="width:16px;height:16px"')}<span class="hide-m">Descargar</span></button>`:`<span class="chip gold">${e.s}</span>`}</div></div>`).join('')}</div>`;
+ <div class="card" style="margin-top:20px"><h3>Informes${demoTag()}</h3>${OM.get('PRTRESULTADOS').map(e=>`<div class="li"><div class="iconbox ib-${e.estado==='Disponible'?'teal':'gold'}" style="width:40px;height:40px">${ic('doc')}</div><div><div class="t">${e.estudio}</div><div class="m">${fFecha(e.fecha)} · ${e.servicio}</div></div><div class="r">${e.estado==='Disponible'?`<button class="btn ghost sm" onclick="toast('Descargando ${e.archivo}…')">${ic('dl','style="width:16px;height:16px"')}<span class="hide-m">Descargar</span></button>`:`<span class="chip gold">${e.estado}</span>`}</div></div>`).join('')}</div>`;
+
+VIEWS.recetasp=()=>`<div class="h1">Recetas y prescripciones${demoTag()}</div><p class="sub">Documentos médicos emitidos a tu nombre</p>
+ <div class="grid g2">${OM.get('PRTRECETAS').map(r=>`<div class="card"><div style="display:flex;gap:12px;align-items:center"><div class="iconbox ib-violet">${ic('rx')}</div><div style="min-width:0"><div style="font-weight:700">${r.medico}</div><div style="font-size:13px;color:var(--muted)">${r.paciente}</div></div><span class="chip violet" style="margin-left:auto">${r.tipo}</span></div>
+  <div style="display:flex;align-items:center;gap:8px;margin:14px 0;font-size:13px;color:#55534C">${ic('cal','style="width:16px;height:16px"')} ${fFecha(r.fecha)}</div>
+  <button class="btn ghost full sm" onclick="toast('Descargando ${r.archivo}…')">${ic('dl','style="width:16px;height:16px"')} Descargar</button></div>`).join('')}</div>`;
 
 VIEWS.datos=()=>`<div class="h1">Mis datos</div><p class="sub">Mantené tu información de contacto actualizada</p>
  <div class="grid g2"><div class="card"><h3>Datos personales</h3>
@@ -548,7 +738,9 @@ VIEWS.datos=()=>`<div class="h1">Mis datos</div><p class="sub">Mantené tu infor
   </div></div>`;
 
 /* ============ EQUIPO MÉDICO VIEWS ============ */
-const stChip=s=>s==='red'?'<span class="chip red">Fuera de curva</span>':s==='amber'?'<span class="chip amber">Atención</span>':'<span class="chip teal">En curva</span>';
+const stChip=s=>s==='red'?'<span class="chip red">Fuera de curva</span>':s==='amber'?'<span class="chip amber">Atención</span>':s==='prep'?'<span class="chip blue">En preparación</span>':s==='intern'?'<span class="chip violet">Internado</span>':'<span class="chip teal">En curva</span>';
+const faseChip=f=>f?`<span class="chip ${FASE_CHIP[f]}">${FASE_LABEL[f]}</span>`:'';
+const esAlerta=p=>p.st==='red'||p.st==='amber';
 const lastOf=p=>p.w[p.w.length-1];
 const dev=p=>{const L=lastOf(p);return +(L[1]-expected(p.w0,p.h,L[0])).toFixed(1)};
 
@@ -559,8 +751,11 @@ VIEWS.panel=()=>`<div class="hero"><div style="position:relative;z-index:1"><div
   ${[['Pacientes activos','148','users','gold'],['Fuera de curva','2','alert','red'],['Recetas pendientes',rxQueue.length,'rx','violet'],['Turnos el lunes','11','cal','teal']].map(([k,v,i,c])=>`<div class="card" style="display:flex;gap:14px;align-items:center"><div class="iconbox ib-${c}">${ic(i)}</div><div class="stat"><span class="k">${k}</span><span class="v" style="font-size:32px">${v}</span></div></div>`).join('')}
  </div>
  <div class="grid g2" style="margin-top:20px">
-  <div class="card"><h3>${ic('alert')}Alertas de peso<a class="more" onclick="go('alertas')">Ver todas →</a></h3>${PACS.filter(p=>p.st!=='ok').map(alertRow).join('')}</div>
+  <div class="card"><h3>${ic('alert')}Alertas de peso<a class="more" onclick="go('alertas')">Ver todas →</a></h3>${PACS.filter(esAlerta).map(alertRow).join('')}</div>
   <div class="card"><h3>${ic('rx')}Recetas por generar<a class="more" onclick="go('recetas')">Ver todas →</a></h3>${rxQueue.slice(0,4).map(rxRow).join('')||'<p style="color:var(--muted)">Sin pendientes 🎉</p>'}</div>
+ </div>
+ <div class="card" style="margin-top:20px"><h3>${ic('flag')}Preparación quirúrgica<a class="more" onclick="go('pacientes')">Ver pacientes →</a></h3>
+  ${PACS.filter(p=>p.fase==='prep').map(p=>`<div class="li" style="cursor:pointer" onclick="go('pacientes','${p.id}')"><div class="av" style="width:40px;height:40px;font-size:12px">${p.ini}</div><div style="min-width:0;flex:1"><div class="t">${p.n} <span class="chip blue" style="margin-left:4px">Cx ${p.pre.cxFecha}</span></div><div class="m">${p.cx.replace(' (programado)','')}</div></div><div class="r" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${p.pre.aprob==='pendiente'?'<span class="chip amber">OS pendiente</span>':'<span class="chip teal">OS ok</span>'}${p.pre.endo==='sin agendar'?'<span class="chip red">Endoscopia sin agendar</span>':'<span class="chip teal">Endoscopia ok</span>'}</div></div>`).join('')}
  </div>
  <div class="card" style="margin-top:20px"><h3>${ic('cal')}Lunes 30 de noviembre<a class="more" onclick="go('agenda')">Agenda semanal →</a></h3>
   ${[['08:00','Quirófano','Bypass gástrico · Camila R.','q'],['11:30','Control 3 meses','Camila Suárez','c'],['12:00','Control 14 meses','Ricardo Gómez · ⚠ fuera de curva','c'],['14:00','Ateneo interdisciplinario','Sala 2 · Nutrición, Psicología, Clínica','r'],['16:00','Primera consulta','Evaluación prequirúrgica · 3 pacientes','c']].map(([h,t,m,k])=>`<div class="li"><div style="width:54px;font-weight:700;color:var(--olive)">${h}</div><i class="dot" style="background:${{q:'var(--red)',c:'var(--gold)',r:'var(--violet)'}[k]}"></i><div><div class="t">${t}</div><div class="m">${m}</div></div></div>`).join('')}
@@ -573,33 +768,44 @@ function genRx(i){const r=rxQueue[i];modal(`<div class="h1" style="font-size:30p
  <div class="row" style="gap:10px"><button class="btn ghost" style="flex:1" onclick="closeModal()">Cancelar</button><button class="btn dark" style="flex:1" onclick="rxQueue.splice(${i},1);closeModal();toast('Receta electrónica emitida y enviada al paciente ✓');render()">Firmar y emitir</button></div>`);}
 
 VIEWS.alertas=()=>`<div class="h1">Alertas de peso</div><p class="sub">Pacientes cuyo peso se aparta de la curva esperada según tipo de tratamiento</p>
- <div class="grid g2">${PACS.filter(p=>p.st!=='ok').map(p=>`<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div class="av">${p.ini}</div><div style="flex:1;min-width:0"><div style="font-weight:700">${p.n}</div><div style="font-size:13px;color:var(--muted)">${p.cx} · mes ${p.m} · ${p.age} años</div></div>${stChip(p.st)}</div>
+ <div class="grid g2">${PACS.filter(esAlerta).map(p=>`<div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div class="av">${p.ini}</div><div style="flex:1;min-width:0"><div style="font-weight:700">${p.n}</div><div style="font-size:13px;color:var(--muted)">${p.cx} · mes ${p.m} · ${p.age} años</div></div>${stChip(p.st)}</div>
   ${weightChart({data:p.w,months:Math.max(p.m,6),w0:p.w0,height:p.h,h:200})}
   <p style="font-size:14px;margin:10px 0 14px"><b>${p.why}.</b> Último control: ${p.last.toLowerCase()}.</p>
   <div class="row" style="gap:8px"><button class="btn dark sm" onclick="go('pacientes','${p.id}')">Abrir ficha</button><button class="btn soft sm" onclick="toast('Turno prioritario ofrecido a ${p.n}')">Ofrecer turno prioritario</button><button class="btn ghost sm" onclick="toast('Derivado a Nutrición y Psicología')">Derivar al equipo</button></div></div>`).join('')}</div>`;
 
 VIEWS.pacientes=()=>{
   if(sel)return ficha(PACS.find(p=>p.id===sel));
-  return `<div class="h1">Pacientes</div><p class="sub">148 pacientes en seguimiento activo</p>
-  <div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div style="position:relative;flex:1;min-width:200px">${ic('search','style="position:absolute;left:12px;top:12px;color:var(--muted)"')}<input class="in" style="padding-left:40px" placeholder="Buscar por nombre o DNI"></div><div class="pills"><button class="pill on">Todos</button><button class="pill">Fuera de curva</button><button class="pill">Post-quirúrgicos</button><button class="pill">Farmacológico</button></div></div>
-  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Paciente</th><th class="hm">Tratamiento</th><th class="hm">Mes</th><th>Peso</th><th class="hm">Desvío</th><th class="hm">Tendencia</th><th>Estado</th></tr></thead><tbody>
-  ${PACS.map(p=>{const L=lastOf(p),d=dev(p);return `<tr class="click" onclick="go('pacientes','${p.id}')"><td><div class="who"><div class="av">${p.ini}</div><div><b>${p.n}</b><div style="font-size:12px;color:var(--muted)">${p.age} años</div></div></div></td><td class="hm">${p.cx}</td><td class="hm">${p.m}</td><td><b>${L[1]}</b> kg</td><td class="hm" style="color:${d>0?'var(--red)':'var(--teal)'};font-weight:600">${d>0?'+':''}${d} kg</td><td class="hm">${spark(p.w.slice(-6).map(x=>x[1]),p.st==='red'?'#C0443B':p.st==='amber'?'#C98A1B':'#4FA595')}</td><td>${stChip(p.st)}</td></tr>`}).join('')}
+  return `<div class="h1">Pacientes</div><p class="sub">148 pacientes · ${PACS.filter(p=>p.fase==='prep').length} en preparación quirúrgica</p>
+  <div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div style="position:relative;flex:1;min-width:200px">${ic('search','style="position:absolute;left:12px;top:12px;color:var(--muted)"')}<input class="in" style="padding-left:40px" placeholder="Buscar por nombre o DNI"></div><div class="pills"><button class="pill on">Todos</button><button class="pill">Pre-quirúrgico</button><button class="pill">Fuera de curva</button><button class="pill">Seguimiento</button></div></div>
+  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Paciente</th><th class="hm">Tratamiento</th><th>Fase</th><th class="hm">Mes</th><th>Peso</th><th class="hm">Desvío</th><th>Estado</th></tr></thead><tbody>
+  ${PACS.map(p=>{const L=lastOf(p),d=dev(p);return `<tr class="click" onclick="go('pacientes','${p.id}')"><td><div class="who"><div class="av">${p.ini}</div><div><b>${p.n}</b><div style="font-size:12px;color:var(--muted)">${p.age} años</div></div></div></td><td class="hm">${p.cx}</td><td>${faseChip(p.fase)}</td><td class="hm">${p.m||'—'}</td><td><b>${L[1]}</b> kg</td><td class="hm" style="color:${d>0?'var(--red)':'var(--teal)'};font-weight:600">${p.fase==='prep'?'—':(d>0?'+':'')+d+' kg'}</td><td>${stChip(p.st)}</td></tr>`}).join('')}
   </tbody></table></div></div>`;
 };
 function ficha(p){
   const L=lastOf(p),d=dev(p);
   const notes=[{doc:'cir',f:'20 Nov. 2026',n:'Revisar adherencia a pautas. Si persiste la tendencia, solicitar SEGD.'},{doc:'nut',f:'12 Nov. 2026',n:'Refiere picoteo nocturno. Se reorganizan colaciones y se refuerza proteína.'},{doc:'psi',f:'05 Nov. 2026',n:'Estrés laboral elevado. Se sugiere aumentar frecuencia a quincenal.'},{doc:'cli',f:'22 Oct. 2026',n:'Laboratorio: ferritina 22, B12 en límite inferior. Ajustar suplementación.'},{doc:'end',f:'02 Oct. 2026',n:'Perfil glucémico normal. Sin medicación hipoglucemiante.'}];
   return `<button class="btn ghost sm" onclick="go('pacientes')" style="margin-bottom:16px">${ic('back','style="width:16px;height:16px"')}Pacientes</button>
-  <div class="card" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div class="av" style="width:64px;height:64px;font-size:20px">${p.ini}</div><div style="flex:1;min-width:200px"><div class="serif" style="font-size:34px;line-height:1">${p.n}</div><div style="color:var(--muted);font-size:14px;margin-top:4px">${p.age} años · ${p.h} m · ${p.cx} · Mes ${p.m} · OSDE 310</div></div>${stChip(p.st)}
+  <div class="card" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div class="av" style="width:64px;height:64px;font-size:20px">${p.ini}</div><div style="flex:1;min-width:200px"><div class="serif" style="font-size:34px;line-height:1">${p.n}</div><div style="color:var(--muted);font-size:14px;margin-top:4px">${p.age} años · ${p.h} m · ${p.cx}${p.m?' · Mes '+p.m:''} · OSDE 310</div></div><div style="display:flex;gap:6px;flex-direction:column;align-items:flex-end">${faseChip(p.fase)}${stChip(p.st)}</div>
    <div class="row" style="gap:8px"><button class="btn soft sm" onclick="addNote()">${ic('note','style="width:16px;height:16px"')}Indicación</button><button class="btn ghost sm" onclick="toast('Solicitud de estudios enviada')">${ic('doc','style="width:16px;height:16px"')}Pedir estudios</button><button class="btn dark sm" onclick="toast('Videollamada iniciada')">${ic('video','style="width:16px;height:16px"')}Contactar</button></div></div>
-  <div class="grid g4" style="margin-top:20px">
+  <div class="grid g4" style="margin-top:20px">${p.fase==='prep'?`
+   <div class="card stat"><span class="k">Peso actual</span><span class="v">${L[1]}<small>kg</small></span></div>
+   <div class="card stat"><span class="k">Descenso pre-quirúrgico</span><span class="v down">${(p.w[0][1]-L[1]).toFixed(1)}<small>kg</small></span></div>
+   <div class="card stat"><span class="k">IMC actual</span><span class="v">${(L[1]/p.h/p.h).toFixed(1)}</span></div>
+   <div class="card stat"><span class="k">Cirugía</span><span class="v" style="font-size:26px">${p.pre.cxFecha}</span></div>`:`
    <div class="card stat"><span class="k">Peso actual</span><span class="v">${L[1]}<small>kg</small></span></div>
    <div class="card stat"><span class="k">Desvío vs. curva</span><span class="v ${d>0?'up':'down'}">${d>0?'+':''}${d}<small>kg</small></span></div>
    <div class="card stat"><span class="k">%PEP</span><span class="v">${Math.round((p.w0-L[1])/(p.w0-ideal(p.h))*100)}<small>%</small></span></div>
-   <div class="card stat"><span class="k">Adherencia a suplementos</span><span class="v">${p.st==='red'?'61':'92'}<small>%</small></span></div>
+   <div class="card stat"><span class="k">Adherencia a suplementos</span><span class="v">${p.st==='red'?'61':'92'}<small>%</small></span></div>`}
   </div>
   <div class="tabs" style="margin-top:24px">${[['resumen','Resumen'],['indicaciones','Indicaciones del equipo'],['estudios','Estudios'],['historial','Historial completo']].map(([k,l])=>`<button class="${pTab===k?'on':''}" onclick="pTab='${k}';render()">${l}</button>`).join('')}</div>
-  ${pTab==='resumen'?`<div class="grid g21"><div class="card"><h3>Curva de peso</h3>${weightChart({data:p.w,months:Math.max(p.m,6),w0:p.w0,height:p.h,h:260})}</div>
+  ${pTab==='resumen'&&p.fase==='prep'?`<div class="grid g2"><div class="card"><h3>${ic('flag')}Preparación quirúrgica</h3>
+     <div class="li"><div class="iconbox ib-gold" style="width:40px;height:40px">${ic('calplus')}</div><div><div class="t">Cirugía programada</div><div class="m">${p.cx.replace(' (programado)','')} · ${p.pre.cxFecha}</div></div></div>
+     <div class="li"><div class="iconbox ib-${p.pre.aprob==='pendiente'?'amber':'teal'}" style="width:40px;height:40px">${ic('shield')}</div><div><div class="t">Autorización de cobertura</div><div class="m">OSDE 310</div></div><div class="r">${p.pre.aprob==='pendiente'?'<span class="chip amber">Pendiente</span>':'<span class="chip teal">Autorizada</span>'}</div></div>
+     <div class="li"><div class="iconbox ib-${p.pre.endo==='sin agendar'?'red':'teal'}" style="width:40px;height:40px">${ic('doc')}</div><div><div class="t">Endoscopia digestiva alta</div><div class="m">${p.pre.endo==='sin agendar'?'Requisito prequirúrgico':'Realizada'}</div></div><div class="r">${p.pre.endo==='sin agendar'?'<span class="chip red">Sin agendar</span>':'<span class="chip teal">'+p.pre.endo+'</span>'}</div></div>
+     <div class="li"><div class="iconbox ib-teal" style="width:40px;height:40px">${ic('scale')}</div><div><div class="t">Descenso pre-quirúrgico</div><div class="m">${p.pre.metaPre}</div></div></div>
+     <div class="row" style="gap:8px;margin-top:8px">${p.pre.aprob==='pendiente'?`<button class="btn soft sm" onclick="toast('Recordatorio de autorización enviado')">Gestionar autorización</button>`:''}${p.pre.endo==='sin agendar'?`<button class="btn dark sm" onclick="toast('Ofreciendo turno de endoscopia')">Agendar endoscopia</button>`:''}</div></div>
+    <div class="card"><h3>Descenso previo a la cirugía</h3>${weightChart({data:p.w.map((x,i)=>[i,x[1]]),months:p.w.length-1,w0:p.w0,height:p.h,h:220})}<p style="font-size:12px;color:var(--muted);margin-top:8px">Registros de las semanas previas. El descenso pre-quirúrgico reduce el riesgo de la cirugía.</p></div></div>`
+  :pTab==='resumen'?`<div class="grid g21"><div class="card"><h3>Curva de peso</h3>${weightChart({data:p.w,months:Math.max(p.m,6),w0:p.w0,height:p.h,h:260})}</div>
     <div class="card"><h3>Medicación activa</h3>${meds.slice(0,5).map(m=>`<div class="li"><i class="dot" style="background:var(--${m.k==='gold'?'gold':m.k})"></i><div><div class="t" style="font-size:14px">${m.n}</div><div class="m">${m.f} · ${m.t}</div></div></div>`).join('')}</div></div>
     <div class="grid g2" style="margin-top:20px"><div class="card"><h3>Últimas indicaciones</h3><div class="tl">${notes.slice(0,3).map(tlRow).join('')}</div></div><div class="card"><h3>Últimos laboratorios</h3>${labs.slice(0,4).map(l=>`<div class="li"><div style="flex:1"><div class="t" style="font-size:14px">${l.n}</div><div class="m">Ref. ${l.r}</div></div>${spark(l.hist,l.st==='ok'?'#4FA595':'#C0443B')}<div class="r" style="width:80px"><b>${l.v}</b> <span class="m">${l.u}</span></div></div>`).join('')}</div></div>`
   :pTab==='indicaciones'?`<div class="card"><h3>Indicaciones de todo el equipo<button class="btn dark sm" style="margin-left:auto" onclick="addNote()">${ic('plus')}Nueva</button></h3><div class="tl">${notes.map(tlRow).join('')}</div></div>`
